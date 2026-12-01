@@ -1,0 +1,30 @@
+@import "tailwindcss";
+
+/* The storefront is light-only: `dark:` classes apply only under a `.dark` class (never set). */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Mộc Thư design tokens → usable as bg-brand, text-ink, border-line, font-serif... */
+@theme inline {
+  --color-brand: #7b1e2b;
+  --color-brand-hover: #631722;
+  --color-cream: #f8f1e8;
+  --color-cream-dark: #eee1cf;
+  --color-ink: #2b211c;
+  --color-muted: #7a6d64;
+  --color-line: #e8ded3;
+
+  --font-sans: var(--font-inter);
+  --font-serif: var(--font-lora);
+}
+
+body {
+  background: #ffffff;
+  color: var(--color-ink);
+  font-family: var(--font-sans), Arial, Helvetica, sans-serif;
+}
+
+/* Thin, warm scrollbar for horizontal book rows */
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: #d9c7b3 transparent;
+}
