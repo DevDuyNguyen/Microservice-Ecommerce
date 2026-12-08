@@ -5,5 +5,5 @@ import (
 )
 
 type ForSendingAnEmail interface {
-	SendAnEmail(email DomainObjects.Email)
+	SendAnEmail(email DomainObjects.Email) (error)
 }

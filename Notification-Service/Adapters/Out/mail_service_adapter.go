@@ -13,6 +13,10 @@ import (
 type MailServiceAdapter struct {
 }
 
+func NewMailServiceAdapter()(*MailServiceAdapter, error){
+	return &MailServiceAdapter{},nil
+}
+
 func (*MailServiceAdapter) getMailConnection() (*mail.Client, error){
 	var smtpAuthType mail.SMTPAuthType
 	var tlsPolicy mail.TLSPolicy
@@ -59,6 +63,7 @@ func (adapter *MailServiceAdapter) SendAnEmail(email DomainObjects.Email) (error
 	message.Subject(email.Subject)
 	message.SetBodyString(mail.TypeTextHTML, email.Body)
 	client, err := adapter.getMailConnection()
+	defer client.Close()
 	if err != nil {
 		log.Fatalf("failed to create mail client: %s", err)
 		return err

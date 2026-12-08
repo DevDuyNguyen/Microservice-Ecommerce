@@ -5,5 +5,5 @@ import (
 )
 
 type ForSendingAnEmailNotification interface {
-	SendANotificationViaEmail(notification DomainObjects.Email) bool
+	SendANotificationViaEmail(notification DomainObjects.Email) error
 }
