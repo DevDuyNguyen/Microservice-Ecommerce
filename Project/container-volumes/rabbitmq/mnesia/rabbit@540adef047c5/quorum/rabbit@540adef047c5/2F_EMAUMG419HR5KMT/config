@@ -1,0 +1,31 @@
+#{id => {'%2F_email-notification-queue',rabbit@540adef047c5},
+  machine =>
+      {module,rabbit_fifo,
+              #{name => '%2F_email-notification-queue',
+                max_length => undefined,max_bytes => undefined,
+                queue_resource =>
+                    {resource,<<"/">>,queue,<<"email-notification-queue">>},
+                consumer_disconnected_timeout => 60000,
+                created => 1796732172740,dead_letter_handler => undefined,
+                overflow_strategy => drop_head,delivery_limit => 20,
+                expires => undefined,msg_ttl => undefined,
+                single_active_consumer_on => false,delayed_retry => disabled}},
+  membership => voter,
+  friendly_name => "queue 'email-notification-queue' in vhost '/'",
+  cluster_name => '%2F_email-notification-queue',
+  metrics_labels =>
+      #{queue => <<"email-notification-queue">>,vhost => <<"/">>},
+  min_recovery_checkpoint_interval => 100000,uid => <<"2F_EMAUMG419HR5KMT">>,
+  initial_machine_version => 9,
+  initial_members => [{'%2F_email-notification-queue',rabbit@540adef047c5}],
+  log_init_args =>
+      #{uid => <<"2F_EMAUMG419HR5KMT">>,
+        major_compaction_strategy => {num_minors,32},
+        min_snapshot_interval => 0},
+  metrics_key => {resource,<<"/">>,queue,<<"email-notification-queue">>},
+  ra_event_formatter =>
+      {rabbit_quorum_queue,format_ra_event,
+                           [{resource,<<"/">>,queue,
+                                      <<"email-notification-queue">>}]},
+  tick_timeout => 5000,broadcast_time => 100,
+  install_snap_rpc_timeout => 120000,await_condition_timeout => 30000}.

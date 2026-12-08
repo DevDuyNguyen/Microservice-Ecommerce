@@ -39,7 +39,7 @@ func (*MailServiceAdapter) getMailConnection() (*mail.Client, error){
 		tlsPolicy=mail.NoTLS
 	}
 
-	client,err:=mail.NewClient(os.Getenv("MAIL_SERVER_PORT"), mail.WithPort(port),
+	client,err:=mail.NewClient(os.Getenv("MAIL_SERVER_HOST"), mail.WithPort(port),
 		mail.WithSMTPAuth(smtpAuthType), mail.WithTLSPortPolicy(tlsPolicy),
 		mail.WithUsername(os.Getenv("USER_NAME")), mail.WithPassword(os.Getenv("PASSWORD")),
 	)

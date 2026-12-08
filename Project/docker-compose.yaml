@@ -3,5 +3,18 @@ services:
   mailhog:
     image: mailhog/mailhog:v1.0.1
     ports:
-      - "1025:1025"
-      - "8025:8025"
+      - "1025:1025" #port for receiving incomeing email via SMTP
+      - "8025:8025" #port for http requests -> GUI
+  rabbitmq:
+    image: rabbitmq:4.4.0-management-alpine
+    ports:
+      - "15673:15672" #Management Plugin
+      - "5673:5672" #port to receive request for messaging purposes
+    volumes:
+      - "./container-volumes/rabbitmq:/var/lib/rabbitmq"
+    env_file: rabbitmq.dev.env
+  notification-service:
+    build:
+      context: ./../Notification-Service/
+      dockerfile: notification-service.dockerfile
+    env_file: ./notification-service.dev.env
