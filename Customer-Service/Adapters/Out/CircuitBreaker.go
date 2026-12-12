@@ -1,0 +1,101 @@
+package OutputAdapters
+
+import (
+	"context"
+	"errors"
+	"time"
+)
+
+type ProtectedCall func(timeout_context context.Context) (interface{}, error)
+
+type CircuitBreakerState int
+const (
+	Closed CircuitBreakerState =iota
+	Opened
+	HalfOpened
+)
+
+type CircuitBreaker struct {
+	protected_call     ProtectedCall
+	failure_threshold int
+	failure_count      int
+	reset_timeout      time.Duration //second
+	invocation_timeout time.Duration //second
+	last_circuit_open_time  time.Time
+	is_retrying bool
+}
+
+func NewCircuitBreaker(
+	protected_call     ProtectedCall,
+	failure_threshold int,
+	reset_timeout      float64, //second
+	invocation_timeout float64, //second
+)(*CircuitBreaker, error){
+	if protected_call==nil{
+		return nil, errors.New("The protected call is not provided")
+	} else if failure_threshold<=3{
+		return nil, errors.New("The failure threshold must be greater than 3")
+	} else if reset_timeout<=0{
+		return nil, errors.New("The reset timeout must be greater than 0")
+	} else if invocation_timeout==0{
+		return nil, errors.New("The invocation timeout must be greater than 0")
+	}
+
+	return &CircuitBreaker{
+		protected_call: protected_call,
+		failure_threshold: failure_threshold,
+		reset_timeout: time.Duration(reset_timeout*float64(time.Second)),
+		invocation_timeout: time.Duration(invocation_timeout*float64(time.Second)),
+		failure_count: 0,
+		last_circuit_open_time: time.Time{},
+		is_retrying: false,
+	}, nil
+}
+
+func (cb *CircuitBreaker) Call() (interface{}, error){
+	ctx, cancel := context.WithTimeout(context.Background(), cb.invocation_timeout*time.Second)
+    defer cancel()
+
+	if cb.state()!=Opened{
+		if cb.state()==HalfOpened && !cb.is_retrying{
+			cb.is_retrying=true
+		}
+
+		result, err:= cb.protected_call(ctx)
+		if errors.Is(err, context.DeadlineExceeded){
+			cb.recordFailure()
+			return nil, err
+		}else{
+			cb.reset()
+			if err!=nil{
+				return nil, err
+			} else{
+				return result, nil
+			}
+		}
+	} else {
+		return nil, ErrCircuitBreakerIsOpened
+	}
+}
+
+func (cb *CircuitBreaker) recordFailure(){
+	cb.failure_count+=1
+	if cb.failure_count>=cb.failure_threshold{
+		cb.last_circuit_open_time=time.Now()
+	}
+}
+func (cb *CircuitBreaker) reset(){
+	cb.failure_count=0
+	cb.last_circuit_open_time=time.Time{}
+	cb.is_retrying=false
+}
+
+func (cb *CircuitBreaker) state()(CircuitBreakerState){
+	if !cb.last_circuit_open_time.IsZero() && time.Now().Sub(cb.last_circuit_open_time)>=cb.reset_timeout{
+		return HalfOpened
+	} else if !cb.last_circuit_open_time.IsZero(){
+		return Opened
+	} else{
+		return Closed
+	}
+}

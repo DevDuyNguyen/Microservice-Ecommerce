@@ -5,7 +5,6 @@ import (
 	"log"
 	"os"
 	"strconv"
-
 	"github.com/wneessen/go-mail"
 )
 
