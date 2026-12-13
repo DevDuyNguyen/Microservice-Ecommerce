@@ -15,6 +15,11 @@ const (
 	HalfOpened
 )
 
+type CircuitBreakerI interface{
+	Call() (interface{}, error)
+}
+
+//implement CircuitBreakerI interface
 type CircuitBreaker struct {
 	protected_call     ProtectedCall
 	failure_threshold int

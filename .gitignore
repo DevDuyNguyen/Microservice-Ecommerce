@@ -12,3 +12,6 @@ desktop.ini
 
 # Optional: ignore the entire .obsidian folder if you only want notes
 .obsidian/
+
+#env file
+.env
