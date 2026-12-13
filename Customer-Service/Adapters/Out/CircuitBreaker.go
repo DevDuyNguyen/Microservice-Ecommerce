@@ -16,12 +16,13 @@ const (
 )
 
 type CircuitBreakerI interface{
-	Call() (interface{}, error)
+	Call(protected_call ProtectedCall) (interface{}, error)
+	// SetProtectedCall(call interface{})
 }
 
 //implement CircuitBreakerI interface
 type CircuitBreaker struct {
-	protected_call     ProtectedCall
+	// protected_call     ProtectedCall
 	failure_threshold int
 	failure_count      int
 	reset_timeout      time.Duration //second
@@ -30,15 +31,24 @@ type CircuitBreaker struct {
 	is_retrying bool
 }
 
+// type CircuitBreakerFactory func(
+// 	// protected_call     ProtectedCall,
+// 	failure_threshold int,
+// 	reset_timeout      float64, //second
+// 	invocation_timeout float64, //second
+// )(*CircuitBreaker, error)
+
+
 func NewCircuitBreaker(
-	protected_call     ProtectedCall,
+	// protected_call     ProtectedCall,
 	failure_threshold int,
 	reset_timeout      float64, //second
 	invocation_timeout float64, //second
 )(*CircuitBreaker, error){
-	if protected_call==nil{
-		return nil, errors.New("The protected call is not provided")
-	} else if failure_threshold<=3{
+	// if protected_call==nil{
+	// 	return nil, errors.New("The protected call is not provided")
+	// } else 
+	if failure_threshold<=3{
 		return nil, errors.New("The failure threshold must be greater than 3")
 	} else if reset_timeout<=0{
 		return nil, errors.New("The reset timeout must be greater than 0")
@@ -47,7 +57,7 @@ func NewCircuitBreaker(
 	}
 
 	return &CircuitBreaker{
-		protected_call: protected_call,
+		// protected_call: protected_call,
 		failure_threshold: failure_threshold,
 		reset_timeout: time.Duration(reset_timeout*float64(time.Second)),
 		invocation_timeout: time.Duration(invocation_timeout*float64(time.Second)),
@@ -57,8 +67,8 @@ func NewCircuitBreaker(
 	}, nil
 }
 
-func (cb *CircuitBreaker) Call() (interface{}, error){
-	ctx, cancel := context.WithTimeout(context.Background(), cb.invocation_timeout*time.Second)
+func (cb *CircuitBreaker) Call(protected_call ProtectedCall) (interface{}, error){
+	ctx, cancel := context.WithTimeout(context.Background(), cb.invocation_timeout)
     defer cancel()
 
 	if cb.state()!=Opened{
@@ -66,17 +76,18 @@ func (cb *CircuitBreaker) Call() (interface{}, error){
 			cb.is_retrying=true
 		}
 
-		result, err:= cb.protected_call(ctx)
+		result, err:= protected_call(ctx)
 		if errors.Is(err, context.DeadlineExceeded){
 			cb.recordFailure()
 			return nil, err
 		}else{
 			cb.reset()
-			if err!=nil{
-				return nil, err
-			} else{
-				return result, nil
-			}
+			return result, err
+			// if err!=nil{
+			// 	return result, err
+			// } else{
+			// 	return result, nil
+			// }
 		}
 	} else {
 		return nil, ErrCircuitBreakerIsOpened
@@ -84,6 +95,11 @@ func (cb *CircuitBreaker) Call() (interface{}, error){
 }
 
 func (cb *CircuitBreaker) recordFailure(){
+	if cb.state()==HalfOpened{
+		cb.is_retrying=false
+		cb.last_circuit_open_time=time.Now()
+	}
+
 	cb.failure_count+=1
 	if cb.failure_count>=cb.failure_threshold{
 		cb.last_circuit_open_time=time.Now()

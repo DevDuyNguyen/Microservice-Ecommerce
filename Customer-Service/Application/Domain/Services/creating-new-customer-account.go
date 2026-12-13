@@ -1,7 +1,6 @@
 package Services
 
 import (
-	DomainObjects "Customer-Service/Application/Domain/Domain-Objects"
 	OutputForts "Customer-Service/Application/Ports/Out"
 	"errors"
 	"regexp"
@@ -39,21 +38,21 @@ func isValidEmail(s string) bool {
     return emailRe.MatchString(s)
 }
 
-func (*CreatingCustomerAccountService) newCustomerAccountValidation(customer DomainObjects.Customer) (bool, error){
-	if customer.Name==""{
-		return false, errors.New("Customer name is not provided")
-	} else if customer.Email=="" && isValidEmail(customer.Email){
-		return false, errors.New("Customer email is not provided")
-	} else if customer.PhoneNumber=="" &&  isValidPhone(customer.PhoneNumber){
-		return false, errors.New("Customer phone number is not valid")
-	} else if customer.Password=="" && customer.Password!=customer.ConfirmPassword{
-		return false, errors.New("Customer password is not valid")
-	}//check if valid address with MapBox 
-	else if customer.PhysicalAddress=="" && {
-		return false, errors.New("Customer password is not valid")
-	}
-}
+// func (*CreatingCustomerAccountService) newCustomerAccountValidation(customer DomainObjects.Customer) (bool, error){
+// 	if customer.Name==""{
+// 		return false, errors.New("Customer name is not provided")
+// 	} else if customer.Email=="" && isValidEmail(customer.Email){
+// 		return false, errors.New("Customer email is not provided")
+// 	} else if customer.PhoneNumber=="" &&  isValidPhone(customer.PhoneNumber){
+// 		return false, errors.New("Customer phone number is not valid")
+// 	} else if customer.Password=="" && customer.Password!=customer.ConfirmPassword{
+// 		return false, errors.New("Customer password is not valid")
+// 	}//check if valid address with MapBox 
+// 	else if customer.PhysicalAddress=="" && {
+// 		return false, errors.New("Customer password is not valid")
+// 	}
+// }
 
-func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObjects.Customer)(error){
+// func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObjects.Customer)(error){
 	
-}
+// }
