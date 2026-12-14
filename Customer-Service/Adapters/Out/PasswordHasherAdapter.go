@@ -2,6 +2,7 @@ package OutputAdapters
 
 import (
 	MyLogger "Customer-Service/helpers/Logger"
+	"log"
 
 	"golang.org/x/crypto/bcrypt"
 )
@@ -13,7 +14,7 @@ type PasswordHasherAdapter struct{
 }
 
 func NewPasswordHasherAdapter(cost int, logger MyLogger.LoggerI)(*PasswordHasherAdapter, error){
-	if logger!=nil{
+	if logger==nil{
 		panic("Logger is not provided")
 	}
 	if cost<4{
@@ -29,8 +30,9 @@ func NewPasswordHasherAdapter(cost int, logger MyLogger.LoggerI)(*PasswordHasher
 func (pha* PasswordHasherAdapter) HashPassword(pass string) (string, error){
 	hashed_pass, err:=bcrypt.GenerateFromPassword([]byte(pass), pha.cost)
 	if err!=nil{
-		pha.logger.PrintError(err.Error(), map[string]string{"location":"PasswordHasherAdapter.HashPassword()"})
-		return "", ErrSomethingWentWrong
+		// pha.logger.PrintError(err.Error(), map[string]string{"location":"PasswordHasherAdapter.HashPassword()"})
+		// return "", ErrSomethingWentWrong
+		log.Panicf("Unknown error: %v", err)
 	}
 
 	return string(hashed_pass), nil

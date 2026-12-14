@@ -8,14 +8,24 @@ import (
 	"encoding/base64"
 	"encoding/hex"
 	"log"
+	"time"
 )
 
-//implement interface ForGeneratingAndHashingAndComparingToken (output port for genearating and hasing and comparing token)
-type TokenHasherAdapter struct {
+//implement interface ForGeneratingAndComparingHashedToken (output port for genearating and comparing hashed token)
+type HashedTokenGeneratorComparer struct {
 	logger MyLogger.LoggerI
 }
 
-func (t *TokenHasherAdapter) GenerateHashedToken(pass string) (OutputForts.Token, error){
+func NewHashedTokenGeneratorComparer(logger MyLogger.LoggerI)(*HashedTokenGeneratorComparer,error){
+	if logger==nil{
+		log.Panicf("Logger is not provided")
+	}
+
+	return &HashedTokenGeneratorComparer{logger: logger}, nil
+	
+}
+
+func (t *HashedTokenGeneratorComparer) GenerateHashedToken(time_to_live time.Duration) (OutputForts.Token, error){
 	b := make([]byte, 32)
 	if _, err := rand.Read(b); err != nil {
 		log.Panicf("Unknown error: %v", err)
@@ -27,10 +37,10 @@ func (t *TokenHasherAdapter) GenerateHashedToken(pass string) (OutputForts.Token
 	return OutputForts.Token{
 		PlainTextToken: plain_text_token,
 		HashedToken: hashed_token,
+		ExpiresAt: time.Now().Add(time_to_live),
 	}, nil
-
 }
-func (t *TokenHasherAdapter) Compare(hashed_token string, plain_text_token string) (bool, error){
+func (t *HashedTokenGeneratorComparer) Compare(hashed_token string, plain_text_token string) (bool, error){
 	hashed_bytes:=sha256.Sum256([]byte(plain_text_token))
 	hashed_hex:=hex.EncodeToString(hashed_bytes[:])
 	

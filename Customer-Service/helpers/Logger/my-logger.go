@@ -2,8 +2,8 @@ package MyLogger
 
 import (
 	"encoding/json"
-	"errors"
 	"io"
+	"log"
 	"os"
 	"runtime/debug"
 	"sync"
@@ -51,7 +51,7 @@ var cachedLogger *Logger
 func New(out io.Writer, minSeverityLevel Level) (*Logger, error) {
 	if cachedLogger == nil {
 		if out==nil{
-			return nil, errors.New("Log writter is not provided")
+			log.Panicf("io writer is not provided")
 		}	
 		cachedLogger = &Logger{
 			out:              out,

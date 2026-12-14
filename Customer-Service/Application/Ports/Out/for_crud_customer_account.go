@@ -5,6 +5,6 @@ import (
 )
 
 type ForCRUDCustomerAccount interface {
-	CreateNewUnactivatedCustomerAccount(new_customer_account DomainObjects.Customer) (error)
+	CreateNewUnactivatedCustomerAccount(new_customer_account DomainObjects.Customer, verification_token Token) (error)
 	IsThereAnyExistingCustomerAccountWithEmail(email string) (bool, error)
 }

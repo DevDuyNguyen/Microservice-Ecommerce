@@ -4,35 +4,51 @@ import (
 	OutputAdapters "Customer-Service/Adapters/Out"
 	DomainObjects "Customer-Service/Application/Domain/Domain-Objects"
 	OutputForts "Customer-Service/Application/Ports/Out"
+	MyLogger "Customer-Service/helpers/Logger"
 	"errors"
 	"log"
+	"os"
 	"regexp"
+	"strconv"
+	"time"
 )
 
 //implement ForCreatingNewCustomerAccount (input port for creating a new customer account)
 type CreatingCustomerAccountService struct{
 	forCRUDCustomerAccount OutputForts.ForCRUDCustomerAccount
-	forHasingAndComparingPassword OutputForts.ForHasingAndComparingPassword
 	forCheckingValidPhysicalAddress OutputForts.ForCheckingValidPhysicalAddress
+	forHasingAndComparingPassword OutputForts.ForHasingAndComparingPassword
+	forGeneratingAndComparingHashedToken OutputForts.ForGeneratingAndComparingHashedToken
+	logger MyLogger.LoggerI
 }
 
 func NewCreatingCustomerAccountService(forCRUDCustomerAccount OutputForts.ForCRUDCustomerAccount, 
 	forHasingAndComparingPassword OutputForts.ForHasingAndComparingPassword,
-	forCheckingValidPhysicalAddress OutputForts.ForCheckingValidPhysicalAddress) (*CreatingCustomerAccountService, error){
+	forCheckingValidPhysicalAddress OutputForts.ForCheckingValidPhysicalAddress,
+	forGeneratingAndComparingHashedToken OutputForts.ForGeneratingAndComparingHashedToken,
+	logger MyLogger.LoggerI) (*CreatingCustomerAccountService, error){
 		if forCRUDCustomerAccount==nil{
-			return nil, errors.New("ForCRUDCustomerAccount is not provided")
+			log.Panicf("ForCRUDCustomerAccount is not provided")
 		}
 		if forHasingAndComparingPassword==nil{
-			return nil, errors.New("ForHasingAndComparingPassword is not provided")
+			log.Panicf("ForHasingAndComparingPassword is not provided")
 		}
 		if forCheckingValidPhysicalAddress==nil{
-			return nil, errors.New("ForCheckingValidPhysicalAddress is not provided")
+			log.Panicf("ForCheckingValidPhysicalAddress is not provided")
+		}
+		if forGeneratingAndComparingHashedToken==nil{
+			log.Panicf("ForGeneratingAndComparingHashedToken is not provided")
+		}
+		if logger==nil{
+			log.Panicf("Logger is not provided")
 		}
 
 		return &CreatingCustomerAccountService{
 			forCRUDCustomerAccount: forCRUDCustomerAccount,
 			forHasingAndComparingPassword: forHasingAndComparingPassword,
 			forCheckingValidPhysicalAddress: forCheckingValidPhysicalAddress,
+			forGeneratingAndComparingHashedToken: forGeneratingAndComparingHashedToken,
+			logger: logger,
 		}, nil
 
 }
@@ -106,12 +122,20 @@ func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObj
 	}
 
 	//hasing + salting customer password for safe password storage
+	hashed_pass, err:=s.forHasingAndComparingPassword.HashPassword(customer.Password)
+	customer.Password=hashed_pass
 
-	
 	//generating unique, unpredictable, one-time usage, time-limit verification token
+	time_to_live, err:=strconv.Atoi(os.Getenv("TOKEN_TIME_TO_LIVE"))
+	if err!=nil{
+		s.logger.PrintError(err.Error(), map[string]string{"location":"CreatingCustomerAccountService.CustomerRegistration()"})
+		return ErrSomethingWentWrong
+	}
+
+	verification_token, err:=s.forGeneratingAndComparingHashedToken.GenerateHashedToken(time.Hour*time.Duration(time_to_live))
 
 	//create unactivated customer account using outbox pattern
-	err=s.forCRUDCustomerAccount.CreateNewUnactivatedCustomerAccount(customer)
+	err=s.forCRUDCustomerAccount.CreateNewUnactivatedCustomerAccount(customer, verification_token)
 	if err!=nil{
 		if errors.Is(err, OutputAdapters.ErrSomethingWentWrong){
 			return err
