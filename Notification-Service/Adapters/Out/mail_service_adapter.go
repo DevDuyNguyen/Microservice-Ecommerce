@@ -5,6 +5,7 @@ import (
 	"log"
 	"os"
 	"strconv"
+
 	"github.com/wneessen/go-mail"
 )
 
@@ -23,7 +24,7 @@ func (*MailServiceAdapter) getMailConnection() (*mail.Client, error){
 	hasTLSPolicy:= os.Getenv("HAS_TLS_POLICY")=="1";
 	port,err:=strconv.Atoi(os.Getenv("MAIL_SERVER_PORT"))
 	if err!=nil{
-		log.Panic(err)
+		log.Panicf("unknown error: %v", err)
 	}
 
 

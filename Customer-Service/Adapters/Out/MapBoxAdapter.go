@@ -1,9 +1,12 @@
 package OutputAdapters
 
 import (
+	MyLogger "Customer-Service/helpers/Logger"
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
+	"log"
 	"net/http"
 	"net/url"
 	"os"
@@ -28,15 +31,20 @@ type geocodeResponse struct {
 //implement interface ForCheckingValidPhysicalAddress (output port For checking valid physical address)
 type MapboxAdapter struct{
 	circuitBreaker CircuitBreakerI
+	logger MyLogger.LoggerI
 }
 
-func NewMapboxAdapter(circuitBreaker CircuitBreakerI) (*MapboxAdapter, error){
+func NewMapboxAdapter(circuitBreaker CircuitBreakerI, logger MyLogger.LoggerI) (*MapboxAdapter, error){
 	if circuitBreaker==nil{
 		return nil, errors.New("CircuitBreaker is not provided")
+	}
+	if logger==nil{
+		return nil, errors.New("Logger is not provided")
 	}
 
 	return &MapboxAdapter{
 		circuitBreaker: circuitBreaker,
+		logger: logger,
 	}, nil
 }
 
@@ -54,19 +62,31 @@ func (mbAdapter *MapboxAdapter) IsPhysicalAddressValid(address string) (bool, er
 		}
 		req,err:= http.NewRequestWithContext(timeout_context,"GET", request_url, nil)
 		if err!=nil{
-			return false, err
+			mbAdapter.logger.PrintError(err.Error(), map[string]string{"location":"MapboxAdapter.IsPhysicalAddressValid() -> protected_call -> http.NewRequestWithContext()"})
+			return false, ErrSomethingWentWrong
 		}
 		req.Header.Set("Content-Type","application/json")
 
 		resp, err := client.Do(req)
 		if err != nil {
-			return false, err
+			mbAdapter.logger.PrintError(err.Error(), map[string]string{"location":"MapboxAdapter.IsPhysicalAddressValid()->protected_call-> client.Do()"})
+			return false, ErrSomethingWentWrong
 		}
 		defer resp.Body.Close()
 
+		if resp.StatusCode != http.StatusOK {
+			mbAdapter.logger.PrintError(
+				fmt.Sprintf("mapbox returned status %d", resp.StatusCode), 
+				map[string]string{"location":"MapboxAdapter.IsPhysicalAddressValid()->protected_call-> client.Do()"},
+			)
+			return false, ErrSomethingWentWrong
+		}
+
+
 		var out geocodeResponse
 		if err := json.NewDecoder(resp.Body).Decode(&out); err != nil {
-			return false, err
+			mbAdapter.logger.PrintError(err.Error(), map[string]string{"location":"MapboxAdapter.IsPhysicalAddressValid()->protected_call-> json.NewDecoder().Decode()"})
+			return false, ErrSomethingWentWrong
 		}
 		if len(out.Features) == 0 {
 			return false, nil // no match at all
@@ -79,7 +99,11 @@ func (mbAdapter *MapboxAdapter) IsPhysicalAddressValid(address string) (bool, er
 
 	result,err:= mbAdapter.circuitBreaker.Call(protected_call)
 	if err!=nil{
-		return false, err
+		if errors.Is(err, ErrCircuitBreakerIsOpened) || errors.Is(err, ErrSomethingWentWrong){
+			return false, err
+		} else{
+			log.Panicf("unknown error: %v", err)
+		}
 	}
 	return result.(bool), nil
 

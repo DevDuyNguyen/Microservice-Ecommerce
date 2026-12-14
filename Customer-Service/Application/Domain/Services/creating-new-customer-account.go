@@ -1,8 +1,11 @@
 package Services
 
 import (
+	OutputAdapters "Customer-Service/Adapters/Out"
+	DomainObjects "Customer-Service/Application/Domain/Domain-Objects"
 	OutputForts "Customer-Service/Application/Ports/Out"
 	"errors"
+	"log"
 	"regexp"
 )
 
@@ -10,20 +13,26 @@ import (
 type CreatingCustomerAccountService struct{
 	forCRUDCustomerAccount OutputForts.ForCRUDCustomerAccount
 	forHasingAndComparingPassword OutputForts.ForHasingAndComparingPassword
+	forCheckingValidPhysicalAddress OutputForts.ForCheckingValidPhysicalAddress
 }
 
 func NewCreatingCustomerAccountService(forCRUDCustomerAccount OutputForts.ForCRUDCustomerAccount, 
-	forHasingAndComparingPassword OutputForts.ForHasingAndComparingPassword) (*CreatingCustomerAccountService, error){
+	forHasingAndComparingPassword OutputForts.ForHasingAndComparingPassword,
+	forCheckingValidPhysicalAddress OutputForts.ForCheckingValidPhysicalAddress) (*CreatingCustomerAccountService, error){
 		if forCRUDCustomerAccount==nil{
 			return nil, errors.New("ForCRUDCustomerAccount is not provided")
 		}
 		if forHasingAndComparingPassword==nil{
-			return nil, errors.New("forHasingAndComparingPassword is not provided")
+			return nil, errors.New("ForHasingAndComparingPassword is not provided")
+		}
+		if forCheckingValidPhysicalAddress==nil{
+			return nil, errors.New("ForCheckingValidPhysicalAddress is not provided")
 		}
 
 		return &CreatingCustomerAccountService{
 			forCRUDCustomerAccount: forCRUDCustomerAccount,
 			forHasingAndComparingPassword: forHasingAndComparingPassword,
+			forCheckingValidPhysicalAddress: forCheckingValidPhysicalAddress,
 		}, nil
 
 }
@@ -38,21 +47,70 @@ func isValidEmail(s string) bool {
     return emailRe.MatchString(s)
 }
 
-// func (*CreatingCustomerAccountService) newCustomerAccountValidation(customer DomainObjects.Customer) (bool, error){
-// 	if customer.Name==""{
-// 		return false, errors.New("Customer name is not provided")
-// 	} else if customer.Email=="" && isValidEmail(customer.Email){
-// 		return false, errors.New("Customer email is not provided")
-// 	} else if customer.PhoneNumber=="" &&  isValidPhone(customer.PhoneNumber){
-// 		return false, errors.New("Customer phone number is not valid")
-// 	} else if customer.Password=="" && customer.Password!=customer.ConfirmPassword{
-// 		return false, errors.New("Customer password is not valid")
-// 	}//check if valid address with MapBox 
-// 	else if customer.PhysicalAddress=="" && {
-// 		return false, errors.New("Customer password is not valid")
-// 	}
-// }
+func (s *CreatingCustomerAccountService) newCustomerAccountValidation(customer DomainObjects.Customer) (bool, error){
+	if customer.Name==""{
+		return false, errors.New("Customer name is not provided")
+	}
+	//check if valid address with MapBox
+	if customer.Email=="" && isValidEmail(customer.Email){
+		return false, &ValidationError{Field: "Email", Mess: "Customer email is not provided"}
+	}
+	isEmailAlreadyExist,err:=s.forCRUDCustomerAccount.IsThereAnyExistingCustomerAccountWithEmail(customer.Email)
+	if err!=nil{
+		if errors.Is(err,OutputAdapters.ErrSomethingWentWrong){
+			return false, ErrSomethingWentWrong
+		} else{
+			log.Panicf("unknown error: %v", err)
+		}
+	} else if isEmailAlreadyExist{
+		return false, &ValidationError{Field: "Email", Mess: "Customer email already existed"}
+	}
 
-// func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObjects.Customer)(error){
-	
-// }
+	if customer.PhoneNumber=="" &&  isValidPhone(customer.PhoneNumber){
+		return false, &ValidationError{Field: "Phone Number", Mess: "Customer phone number is not valid"}
+	}
+	if customer.Password=="" && customer.Password!=customer.ConfirmPassword{
+		return false, &ValidationError{Field: "Password", Mess: "Customer password is not valid"}
+	}
+	//check if valid address with MapBox 
+	if customer.PhysicalAddress==""{
+		return false, &ValidationError{Field: "Physical Address", Mess: "Physical address is not provided"}
+	}
+	is_valid_physical_addr,err:=s.forCheckingValidPhysicalAddress.IsPhysicalAddressValid(customer.PhysicalAddress)
+	if err!=nil{
+		if errors.Is(err, OutputAdapters.ErrCircuitBreakerIsOpened){
+			return false, &ServiceNotAvailableError{Mess: "Cannot check if physical address is valid"}
+		} else if errors.Is(err, OutputAdapters.ErrSomethingWentWrong){
+			return false, ErrSomethingWentWrong
+		} else{
+			log.Panicf("unknown error: %v", err)
+		}
+	} else if is_valid_physical_addr==false{
+		return false, &ValidationError{Field: "Physical Address", Mess: "Physical address is not valid"}
+	}
+
+	return true, nil
+}
+
+func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObjects.Customer)(error){
+	isCustomerInfoValid, err:=s.newCustomerAccountValidation(customer)
+	if !isCustomerInfoValid{
+		if errors.As(err, new(*ValidationError)) || 
+		errors.As(err, new(*ServiceNotAvailableError)) ||
+		errors.Is(err, OutputAdapters.ErrSomethingWentWrong){
+			return err
+		} else{
+			log.Panicf("unknown error: %v", err)
+		}
+	}
+
+	err=s.forCRUDCustomerAccount.CreateNewUnactivatedCustomerAccount(customer)
+	if err!=nil{
+		if errors.Is(err, OutputAdapters.ErrSomethingWentWrong){
+			return err
+		} else{
+			log.Panicf("unknown error: %v", err)
+		}
+	}
+	return nil
+}
