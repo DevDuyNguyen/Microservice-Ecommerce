@@ -93,6 +93,7 @@ func (s *CreatingCustomerAccountService) newCustomerAccountValidation(customer D
 }
 
 func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObjects.Customer)(error){
+	//Validate customer account registration information
 	isCustomerInfoValid, err:=s.newCustomerAccountValidation(customer)
 	if !isCustomerInfoValid{
 		if errors.As(err, new(*ValidationError)) || 
@@ -104,6 +105,12 @@ func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObj
 		}
 	}
 
+	//hasing + salting customer password for safe password storage
+
+	
+	//generating unique, unpredictable, one-time usage, time-limit verification token
+
+	//create unactivated customer account using outbox pattern
 	err=s.forCRUDCustomerAccount.CreateNewUnactivatedCustomerAccount(customer)
 	if err!=nil{
 		if errors.Is(err, OutputAdapters.ErrSomethingWentWrong){

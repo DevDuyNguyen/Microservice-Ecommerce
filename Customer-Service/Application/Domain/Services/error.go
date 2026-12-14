@@ -28,5 +28,5 @@ type ServiceNotAvailableError struct{
 	Mess string
 }
 func (e *ServiceNotAvailableError) Error() string{
-	return fmt.Sprintf(e.Mess)
+	return e.Mess
 }
