@@ -4,7 +4,7 @@ import (
 	OutputPorts "Customer-Service-Message-Relayer/Application/Ports/Out"
 	MyLogger "Customer-Service-Message-Relayer/helpers/Logger"
 	"errors"
-	"os"
+	"log"
 )
 
 type CustomerRelayMessageRetriever struct {
@@ -26,9 +26,8 @@ func NewCustomerRelayMessageRetriever(dbMgr *DatabaseManager, logger MyLogger.Lo
 	}, nil
 }
 
-func (a *CustomerRelayMessageRetriever) RetrieveNMessageForRelaying() ([]OutputPorts.CommandMessage, error){
+func (a *CustomerRelayMessageRetriever) RetrieveNMessageForRelaying(no_message_for_relaying int) ([]OutputPorts.CommandMessage, error){
 	messages:=[]OutputPorts.CommandMessage{}
-	no_message_for_relaying:=os.Getenv("NO_MESSAGE_TO_BE_RELAYED")
 
 	rows,err:=a.dbMgr.GetDBConnection().Query("SELECT id, Message FROM RelayMessage LIMIT $1", no_message_for_relaying)
 	if err!=nil{
@@ -56,12 +55,13 @@ func (a *CustomerRelayMessageRetriever) RetrieveNMessageForRelaying() ([]OutputP
 	return messages, nil
 
 }
-func (a *CustomerRelayMessageRetriever) RemoveCommandMessageByID(id int) error{
+func (a *CustomerRelayMessageRetriever) RemoveCommandMessageByID(id int) {
 	_, err:=a.dbMgr.GetDBConnection().Exec("DELETE FROM RelayMessage WHERE id=$1", id)
+	// if err!=nil{
+	// 	a.logger.PrintError(err.Error(), map[string]string{"location":"CustomerRelayMessageRetriever.RetrieveNMessageForRelaying()"})
+	// 	return ErrSomeThingWentWrong
+	// }
 	if err!=nil{
-		a.logger.PrintError(err.Error(), map[string]string{"location":"CustomerRelayMessageRetriever.RetrieveNMessageForRelaying()"})
-		return ErrSomeThingWentWrong
+		log.Panicf("Cannot remove a message id, error: %v", err)
 	}
-
-	return nil
 }

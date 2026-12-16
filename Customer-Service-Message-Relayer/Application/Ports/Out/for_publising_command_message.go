@@ -8,5 +8,5 @@ type CommandMessage struct {
 }
 
 type ForPublisingCommandMessage interface {
-	PublishCommandForCustomerAccountEmailVerification(command CommandMessage) error
+	PublishCommandForCustomerAccountEmailVerification(command CommandMessage) (bool, error)
 }
