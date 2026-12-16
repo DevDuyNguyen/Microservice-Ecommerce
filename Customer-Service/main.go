@@ -15,6 +15,8 @@ import (
 	"github.com/joho/godotenv"
 )
 
+//[NOT DONE: not master dependency injection, read the theory first]
+// This main function is already considered as a CompositionRoot, so I will not write a dedicated CompositionRoot anymore
 func main() {
 	// Load the default ".env" file from the current directory.
     if err := godotenv.Load(); err != nil {
@@ -106,19 +108,5 @@ func main() {
 	if err!=nil{
 		log.Panic(err)
 	}
-
-	// err=forCreatingNewCustomerAccount.CustomerRegistration(DomainObjects.Customer{
-	// 	Name:"Duy Nguyen",
-	// 	Email: "Kduy9180@gmail.com",
-	// 	PhoneNumber: "0454128401",
-	// 	Password: "111",
-	// 	ConfirmPassword: "111",
-	// 	PhysicalAddress: "2 Lincoln Memorial Cir NW, Washington, District of Columbia 20024, United States",
-	// })
-	// if err!=nil{
-	// 	log.Println(err)
-	// } else{
-	// 	log.Println("Customer registration succeed")
-	// }
 
 }
