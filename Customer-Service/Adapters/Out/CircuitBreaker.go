@@ -3,8 +3,11 @@ package OutputAdapters
 import (
 	"context"
 	"errors"
+	"sync"
 	"time"
 )
+
+//[not done]: not safe from concurrency problems, require solid understanding of concurrency first
 
 type ProtectedCall func(timeout_context context.Context) (interface{}, error)
 
@@ -29,6 +32,7 @@ type CircuitBreaker struct {
 	invocation_timeout time.Duration //second
 	last_circuit_open_time  time.Time
 	is_retrying bool
+	mu sync.RWMutex
 }
 
 // type CircuitBreakerFactory func(
@@ -72,10 +76,12 @@ func (cb *CircuitBreaker) Call(protected_call ProtectedCall) (interface{}, error
     defer cancel()
 
 	if cb.state()!=Opened{
+		cb.mu.Lock()
 		if cb.state()==HalfOpened && !cb.is_retrying{
 			cb.is_retrying=true
 		}
-
+		cb.mu.Unlock()
+		
 		result, err:= protected_call(ctx)
 		if errors.Is(err, context.DeadlineExceeded){
 			cb.recordFailure()
@@ -83,11 +89,6 @@ func (cb *CircuitBreaker) Call(protected_call ProtectedCall) (interface{}, error
 		}else{
 			cb.reset()
 			return result, err
-			// if err!=nil{
-			// 	return result, err
-			// } else{
-			// 	return result, nil
-			// }
 		}
 	} else {
 		return nil, ErrCircuitBreakerIsOpened
@@ -95,17 +96,24 @@ func (cb *CircuitBreaker) Call(protected_call ProtectedCall) (interface{}, error
 }
 
 func (cb *CircuitBreaker) recordFailure(){
-	if cb.state()==HalfOpened{
+	if cb.is_retrying{
 		cb.is_retrying=false
 		cb.last_circuit_open_time=time.Now()
+		return
 	}
 
+	cb.mu.Lock()
+	defer cb.mu.Unlock()
 	cb.failure_count+=1
+
 	if cb.failure_count>=cb.failure_threshold{
 		cb.last_circuit_open_time=time.Now()
 	}
 }
 func (cb *CircuitBreaker) reset(){
+	cb.mu.Lock()
+	defer cb.mu.Unlock()
+
 	cb.failure_count=0
 	cb.last_circuit_open_time=time.Time{}
 	cb.is_retrying=false

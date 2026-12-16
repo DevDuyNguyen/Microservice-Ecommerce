@@ -1,11 +1,13 @@
 package main
 
 import (
+	InputAdapters "Customer-Service/Adapters/In"
 	OutputAdapters "Customer-Service/Adapters/Out"
-	DomainObjects "Customer-Service/Application/Domain/Domain-Objects"
 	"Customer-Service/Application/Domain/Services"
 	MyLogger "Customer-Service/helpers/Logger"
+	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"strconv"
 
@@ -87,19 +89,36 @@ func main() {
 		logger,
 	)
 
-	err=forCreatingNewCustomerAccount.CustomerRegistration(DomainObjects.Customer{
-		Name:"Duy Nguyen",
-		Email: "Kduy9180@gmail.com",
-		PhoneNumber: "0454128401",
-		Password: "111",
-		ConfirmPassword: "111",
-		PhysicalAddress: "2 Lincoln Memorial Cir NW, Washington, District of Columbia 20024, United States",
-	})
-
+	https_adapter, err:=InputAdapters.NewHTTPSAdapter(forCreatingNewCustomerAccount, logger)
 	if err!=nil{
-		log.Println(err)
-	} else{
-		log.Println("Customer registration succeed")
+		log.Panicf("Unknown error:%v", err)
 	}
+
+	port:=os.Getenv("PORT")
+
+	server := &http.Server{
+		Addr: fmt.Sprintf("0.0.0.0:%s",port),
+		Handler: https_adapter.Routes(),
+	}
+
+	fmt.Printf("Server starts on port %s", port)
+	err=server.ListenAndServe()
+	if err!=nil{
+		log.Panic(err)
+	}
+
+	// err=forCreatingNewCustomerAccount.CustomerRegistration(DomainObjects.Customer{
+	// 	Name:"Duy Nguyen",
+	// 	Email: "Kduy9180@gmail.com",
+	// 	PhoneNumber: "0454128401",
+	// 	Password: "111",
+	// 	ConfirmPassword: "111",
+	// 	PhysicalAddress: "2 Lincoln Memorial Cir NW, Washington, District of Columbia 20024, United States",
+	// })
+	// if err!=nil{
+	// 	log.Println(err)
+	// } else{
+	// 	log.Println("Customer registration succeed")
+	// }
 
 }
