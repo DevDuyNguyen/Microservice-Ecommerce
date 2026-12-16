@@ -27,3 +27,8 @@ services:
     env_file: customer-service-db.dev.env
     volumes:
       - "./container-volumes/customer-service-db:/var/lib/postgresql/data"
+  customer-service:
+    build:
+      context: ./../Customer-Service/
+      dockerfile: customer-service.dockerfile
+    env_file: ./customer-service.dev.env
