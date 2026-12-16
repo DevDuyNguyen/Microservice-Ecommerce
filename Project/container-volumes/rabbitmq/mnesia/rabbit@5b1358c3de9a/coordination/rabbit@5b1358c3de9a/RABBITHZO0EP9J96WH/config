@@ -1,0 +1,15 @@
+#{id => {rabbitmq_metadata,rabbit@5b1358c3de9a},
+  machine =>
+      {module,khepri_machine,
+              #{member => {rabbitmq_metadata,rabbit@5b1358c3de9a},
+                snapshot_interval => 50000,store_id => rabbitmq_metadata}},
+  friendly_name => "RabbitMQ metadata store",
+  cluster_name => rabbitmq_metadata,uid => <<"RABBITHZO0EP9J96WH">>,
+  initial_members => [],
+  log_init_args =>
+      #{min_snapshot_interval => 0,uid => <<"RABBITHZO0EP9J96WH">>},
+  metrics_labels => #{module => rabbit_khepri,ra_system => coordination},
+  min_recovery_checkpoint_interval => 4096,tick_timeout => 1000,
+  machine_config => #{snapshot_interval => 50000},
+  broadcast_time => 100,install_snap_rpc_timeout => 120000,
+  await_condition_timeout => 30000}.
