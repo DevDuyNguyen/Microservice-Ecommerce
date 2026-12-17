@@ -9,6 +9,7 @@ import (
 	"errors"
 	"fmt"
 	"os"
+	"time"
 )
 
 //The command message format exposed by Notification Service for sending email notification
@@ -43,7 +44,7 @@ func (dao *CustomerDAO) IsThereAnyExistingCustomerAccountWithEmail(email string)
 	conn:=dao.dbMgr.GetDBConnection()
 	if conn==nil{
 		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(), map[string]string{
-			"location":"CustomerDAO",
+			"location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()",
 		})
 	}
 
@@ -67,7 +68,6 @@ func (dao *CustomerDAO) IsThereAnyExistingCustomerAccountWithEmail(email string)
 	return true, nil
 }
 
-//HERE HERE HERE
 func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainObjects.Customer, verification_token OutputForts.Token) (error){
 	conn:=dao.dbMgr.GetDBConnection()
 	if conn==nil{
@@ -139,4 +139,65 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 	tx.Commit()
 
 	return nil
+}
+
+func (dao *CustomerDAO) IsAccountWithEmailUnActivated(email string) (bool, error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(), map[string]string{
+			"location":"CustomerDAO.IsAccountWithEmailUnActivated()",
+		})
+	}
+
+	
+	row:= conn.QueryRow(`
+	SELECT Status FROM Customer WHERE Email=$1
+	`, email)
+
+	var status string
+
+	err:=row.Scan(&status)
+	if err!=nil{
+		if errors.Is(err, sql.ErrNoRows){
+			return false, ErrNoMatchingRecord
+		} else{
+			dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
+			return false, ErrSomethingWentWrong
+		}
+	} else{
+		return status==string(DomainObjects.UnActivated), nil
+	}
+}
+
+func (dao *CustomerDAO) GetValidVerificationTokenByAccountEmail(email string) (string, error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(), map[string]string{
+			"location":"CustomerDAO.GetValidVerificationTokenByAccountEmail()",
+		})
+	}
+
+	
+	row:= conn.QueryRow(`
+	SELECT Token, Expires_at FROM VerificationToken WHERE Customer_email=$1
+	`, email)
+
+	var token string
+	var expires_at time.Time
+
+	err:=row.Scan(&token, &expires_at)
+	if err!=nil{
+		if errors.Is(err, sql.ErrNoRows){
+			return "", ErrNoMatchingRecord
+		} else{
+			dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
+			return "", ErrSomethingWentWrong
+		}
+	} else{
+		if time.Now().After(expires_at) || time.Now().Equal(expires_at){
+			return "",ErrVerificationTokenExpired
+		} else{
+			return token, nil
+		}
+	}
 }
