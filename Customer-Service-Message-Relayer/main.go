@@ -19,6 +19,7 @@ func onErr(err error){
 }
 
 func main() {
+	
 	// Load the default ".env" file from the current directory.
 	if os.Getenv("IS_CONTAINERIZED")==""{
 		if err := godotenv.Load(); err != nil {
