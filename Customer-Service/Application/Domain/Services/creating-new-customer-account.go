@@ -3,6 +3,7 @@ package Services
 import (
 	OutputAdapters "Customer-Service/Adapters/Out"
 	DomainObjects "Customer-Service/Application/Domain/Domain-Objects"
+	InputForts "Customer-Service/Application/Ports/In"
 	OutputForts "Customer-Service/Application/Ports/Out"
 	MyLogger "Customer-Service/helpers/Logger"
 	"errors"
@@ -143,5 +144,55 @@ func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObj
 			log.Panicf("unknown error: %v", err)
 		}
 	}
+	return nil
+}
+
+//HERE HERE HERE, STOP HERE
+func (s *CreatingCustomerAccountService) CustomerAccountActivation(customer_email string, verification_token string)(error){
+	is_unactivated,err:=s.forCRUDCustomerAccount.IsAccountWithEmailUnActivated(customer_email)
+	if err!=nil{
+		if 
+		errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount)||
+		errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return err
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+	}
+	
+	if !is_unactivated{
+		return ErrAccountStateIsNotUnActivated
+	}
+
+	hashed_token, err:=s.forCRUDCustomerAccount.GetValidVerificationTokenByAccountEmail(customer_email)
+	if err!=nil{
+		if 
+		errors.Is(err, OutputForts.ErrAccountDoesNotHaveVerificationToken)||
+		errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution)||
+		errors.Is(err, OutputForts.ErrVerificationTokenExpired){
+			return err
+		}
+	}
+
+	is_match,err:= s.forGeneratingAndComparingHashedToken.Compare(hashed_token, verification_token)
+	if err!=nil{
+		s.logger.PrintError(err.Error(), map[string]string{"location":"CreatingCustomerAccountService.CustomerAccountActivation()"})
+		return InputForts.ErrSomethingWentWrongInInPutPortExecution
+	}
+	if !is_match{
+		return InputForts.ErrVerificationTokenDoesNotMatch
+	}
+
+	err=s.forCRUDCustomerAccount.ActivateCustomerAccountByEmail(customer_email)
+	if err!=nil{
+		if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return InputForts.ErrSomethingWentWrongInInPutPortExecution
+		} else if 
+		errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount)||
+		errors.Is(err, OutputForts.ErrAccountDoesNotHaveVerificationToken){
+			return err
+		}
+	}
+
 	return nil
 }

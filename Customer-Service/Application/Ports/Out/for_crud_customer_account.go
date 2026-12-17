@@ -7,8 +7,11 @@ import (
 type ForCRUDCustomerAccount interface {
 	CreateNewUnactivatedCustomerAccount(new_customer_account DomainObjects.Customer, verification_token Token) (error)
 	IsThereAnyExistingCustomerAccountWithEmail(email string) (bool, error)
-	IsThisAccountIDUnActivated(email string) (bool, error)
+	IsAccountWithEmailUnActivated(email string) (bool, error)
 	GetValidVerificationTokenByAccountEmail(email string) (string, error)
+	// RemoveVerificationTokenByCustomerAccountEmail(email string) error
+	ActivateCustomerAccountByEmail(email string) error
+	GetCustomerDetailByEmail(email string) (DomainObjects.Customer, error)
 }
 
 

@@ -20,7 +20,7 @@ type Email struct {
 	Body    string `json:"body"`
 }
 
-//implement ForCRUDCustomerAccount (port For CRUD cusomer account)
+//implement interface ForCRUDCustomerAccount (output port For CRUD cusomer account)
 type CustomerDAO struct {
 	dbMgr *DatabaseManager
 	logger MyLogger.LoggerI
@@ -136,7 +136,11 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 		return ErrSomethingWentWrong
 	}
 
-	tx.Commit()
+	err=tx.Commit()
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
 
 	return nil
 }
@@ -159,10 +163,10 @@ func (dao *CustomerDAO) IsAccountWithEmailUnActivated(email string) (bool, error
 	err:=row.Scan(&status)
 	if err!=nil{
 		if errors.Is(err, sql.ErrNoRows){
-			return false, ErrNoMatchingRecord
+			return false, OutputForts.ErrNoMatchingCustomerAccount
 		} else{
 			dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
-			return false, ErrSomethingWentWrong
+			return false, OutputForts.ErrSomethingWentWrongInOutputPortExecution
 		}
 	} else{
 		return status==string(DomainObjects.UnActivated), nil
@@ -188,16 +192,102 @@ func (dao *CustomerDAO) GetValidVerificationTokenByAccountEmail(email string) (s
 	err:=row.Scan(&token, &expires_at)
 	if err!=nil{
 		if errors.Is(err, sql.ErrNoRows){
-			return "", ErrNoMatchingRecord
+			return "", OutputForts.ErrAccountDoesNotHaveVerificationToken
 		} else{
 			dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
-			return "", ErrSomethingWentWrong
+			return "", OutputForts.ErrSomethingWentWrongInOutputPortExecution
 		}
 	} else{
 		if time.Now().After(expires_at) || time.Now().Equal(expires_at){
-			return "",ErrVerificationTokenExpired
+			return "", OutputForts.ErrVerificationTokenExpired
 		} else{
 			return token, nil
 		}
 	}
+}
+
+func (dao *CustomerDAO) ActivateCustomerAccountByEmail(email string) error{
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(), map[string]string{
+			"location":"CustomerDAO.ActivateCustomerAccountByEmail()",
+		})
+	}	
+
+	tx, err := conn.Begin()
+	if err!=nil{
+		dao.logger.PrintError("Cannot begin a transaction", map[string]string{
+			"location":"CustomerDAO",
+		})
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+	defer tx.Rollback()
+
+	res,err:=tx.Exec("UPDATE Customer SET Status=$1 WHERE Email=$2", DomainObjects.Active, email)
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.ActivateCustomerAccountByEmail()"})
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	rows_affected, err:=res.RowsAffected()
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.ActivateCustomerAccountByEmail()"})
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+	if rows_affected==0{
+		return OutputForts.ErrNoMatchingCustomerAccount
+	} else if rows_affected!=1{
+		dao.logger.PrintError(errors.New("Each email can only links to one account at any time, here we found more than 1").Error(), map[string]string{"Location":"CustomerDAO.RemoveVerificationTokenByCustomerAccountEmail()"})
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	res1,err:=tx.Exec("DELETE FROM VerificationToken WHERE Customer_email=$1", email)
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.RemoveVerificationTokenByCustomerAccountEmail()"})
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	rows_affected1, err:=res1.RowsAffected()
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.RemoveVerificationTokenByCustomerAccountEmail()"})
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+	if rows_affected1==0{
+		return OutputForts.ErrAccountDoesNotHaveVerificationToken
+	} else if rows_affected1!=1{
+		dao.logger.PrintError(errors.New("Each customer account should only have at most 1 verification token at any time, here we found more than 1").Error(), map[string]string{"Location":"CustomerDAO.RemoveVerificationTokenByCustomerAccountEmail()"})
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	err=tx.Commit()
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	return nil
+
+}
+
+func (dao *CustomerDAO) GetCustomerDetailByEmail(email string) (DomainObjects.Customer,error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(), map[string]string{
+			"location":"CustomerDAO.ActivateCustomerAccountByEmail()",
+		})
+	}
+
+	row:= conn.QueryRow("SELECT Name, Email, PhoneNumber, Status, PhysicalAddress FROM Customer WHERE Email=$1", email)
+	customer_info:=DomainObjects.Customer{}
+	err:=row.Scan(&customer_info.Name, &customer_info.Email, &customer_info.PhoneNumber, &customer_info.Status, &customer_info.PhysicalAddress)
+	if err!=nil{
+		if errors.Is(err, sql.ErrNoRows){
+			return DomainObjects.Customer{}, ErrNoMatchingRecord
+		} else{
+			dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.GetCustomerDetailByEmail()"})
+			return DomainObjects.Customer{}, ErrSomethingWentWrong
+		}
+	}
+
+	return customer_info, nil
 }

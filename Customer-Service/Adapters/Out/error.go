@@ -18,4 +18,4 @@ type ConfigurationError struct{
 func (e *ConfigurationError) Error() string{
 	return fmt.Sprintf("Compoenent: %s, Message: %s", e.Component, e.Mess)
 }
-var ErrVerificationTokenExpired= errors.New("Verification token is expired")
+

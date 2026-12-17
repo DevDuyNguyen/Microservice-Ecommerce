@@ -6,7 +6,6 @@ import (
 )
 
 var ErrServiceNotAvailable= errors.New("Service is currently not available, please try again later")
-var ErrSomethingWentWrong= errors.New("Something went wrong in the service execution")
 
 type ValidationError struct{
 	Field string
@@ -30,3 +29,5 @@ type ServiceNotAvailableError struct{
 func (e *ServiceNotAvailableError) Error() string{
 	return e.Mess
 }
+
+var ErrAccountStateIsNotUnActivated = errors.New("Cusomter account is not unactivated")
