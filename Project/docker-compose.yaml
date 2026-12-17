@@ -5,6 +5,11 @@ services:
     ports:
       - "1025:1025" #port for receiving incomeing email via SMTP
       - "8025:8025" #port for http requests -> GUI
+    environment:
+      MH_STORAGE: maildir
+      MH_MAILDIR_PATH: /maildir
+    volumes:
+      - ./container-volumes/mailhog:/maildir
   rabbitmq:
     image: rabbitmq:4.4.0-management-alpine
     ports:

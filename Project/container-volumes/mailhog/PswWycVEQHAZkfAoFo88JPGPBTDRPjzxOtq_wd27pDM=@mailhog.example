@@ -1,0 +1,17 @@
+HELO:<3da0d12a87c2>
+FROM:<example@email.com>
+TO:<Duy3@gmail.com>
+
+Date: Thu, 17 Dec 2026 18:01:15 +0000
+MIME-Version: 1.0
+Message-ID: <4QIqZR6ks8coTjCy945gcc@3da0d12a87c2>
+Subject: Account Activation
+User-Agent: go-mail v0.7.1 // https://github.com/wneessen/go-mail
+X-Mailer: go-mail v0.7.1 // https://github.com/wneessen/go-mail
+From: <example@email.com>
+To: <Duy3@gmail.com>
+Content-Transfer-Encoding: quoted-printable
+Content-Type: text/html; charset=UTF-8
+
+Account email:Duy3@gmail.com, verification token:7WeLlk4NTLYXnS7zz63HUamUMg=
+O89d6zbNWucmju1fU
