@@ -8,6 +8,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"log"
 	"os"
 	"time"
 )
@@ -28,10 +29,10 @@ type CustomerDAO struct {
 
 func NewCustomerDAO(dbMgr *DatabaseManager, logger MyLogger.LoggerI) (*CustomerDAO, error){
 	if dbMgr==nil{
-		return nil, errors.New("DatabaseManager is not provided")
+		log.Panicf("DatabaseManager is not provided")
 	}
 	if logger==nil{
-		return nil, errors.New("Logger is not provided")
+		log.Panicf("Logger is not provided")
 	}
 
 	return &CustomerDAO{
@@ -47,7 +48,6 @@ func (dao *CustomerDAO) IsThereAnyExistingCustomerAccountWithEmail(email string)
 			"location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()",
 		})
 	}
-
 	
 	row:= conn.QueryRow(`
 	SELECT ID FROM Customer WHERE Email=$1
@@ -61,7 +61,7 @@ func (dao *CustomerDAO) IsThereAnyExistingCustomerAccountWithEmail(email string)
 			return false, nil
 		} else{
 			dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
-			return false, ErrSomethingWentWrong
+			return false, OutputForts.ErrSomethingWentWrongInOutputPortExecution
 		}
 	}
 
@@ -87,7 +87,7 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 		dao.logger.PrintError("Cannot convert go struct to text json", map[string]string{
 			"location":"CustomerDAO",
 		})
-		return ErrSomethingWentWrong
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
 	}
 
 	tx, err := conn.Begin()
@@ -95,7 +95,7 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 		dao.logger.PrintError("Cannot begin a transaction", map[string]string{
 			"location":"CustomerDAO",
 		})
-		return ErrSomethingWentWrong
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
 	}
 	defer tx.Rollback()
 
@@ -112,7 +112,7 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 	customer_acc.PhysicalAddress)
 	if err!=nil{
 		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
-		return ErrSomethingWentWrong
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
 	}
 
 	_,err=tx.Exec(`
@@ -124,7 +124,7 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 	verification_token.ExpiresAt)
 	if err!=nil{
 		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
-		return ErrSomethingWentWrong
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
 	}
 
 	_,err=tx.Exec(`
@@ -133,7 +133,7 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 	`,email_notification_command_message)
 	if err!=nil{
 		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
-		return ErrSomethingWentWrong
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
 	}
 
 	err=tx.Commit()
@@ -282,10 +282,10 @@ func (dao *CustomerDAO) GetCustomerDetailByEmail(email string) (DomainObjects.Cu
 	err:=row.Scan(&customer_info.Name, &customer_info.Email, &customer_info.PhoneNumber, &customer_info.Status, &customer_info.PhysicalAddress)
 	if err!=nil{
 		if errors.Is(err, sql.ErrNoRows){
-			return DomainObjects.Customer{}, ErrNoMatchingRecord
+			return DomainObjects.Customer{}, OutputForts.ErrNoMatchingCustomerAccount
 		} else{
 			dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.GetCustomerDetailByEmail()"})
-			return DomainObjects.Customer{}, ErrSomethingWentWrong
+			return DomainObjects.Customer{}, OutputForts.ErrSomethingWentWrongInOutputPortExecution
 		}
 	}
 

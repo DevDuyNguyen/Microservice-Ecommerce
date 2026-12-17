@@ -1,8 +1,10 @@
 package OutputAdapters
 
 import (
+	OutputForts "Customer-Service/Application/Ports/Out"
 	"context"
 	"errors"
+	"log"
 	"sync"
 	"time"
 )
@@ -53,11 +55,11 @@ func NewCircuitBreaker(
 	// 	return nil, errors.New("The protected call is not provided")
 	// } else 
 	if failure_threshold<=3{
-		return nil, errors.New("The failure threshold must be greater than 3")
+		log.Panicf("The failure threshold must be greater than 3")
 	} else if reset_timeout<=0{
-		return nil, errors.New("The reset timeout must be greater than 0")
+		log.Panicf("The reset timeout must be greater than 0")
 	} else if invocation_timeout==0{
-		return nil, errors.New("The invocation timeout must be greater than 0")
+		log.Panicf("The invocation timeout must be greater than 0")
 	}
 
 	return &CircuitBreaker{
@@ -85,13 +87,13 @@ func (cb *CircuitBreaker) Call(protected_call ProtectedCall) (interface{}, error
 		result, err:= protected_call(ctx)
 		if errors.Is(err, context.DeadlineExceeded){
 			cb.recordFailure()
-			return nil, err
+			return nil, OutputForts.ErrRequestTimeOut
 		}else{
 			cb.reset()
 			return result, err
 		}
 	} else {
-		return nil, ErrCircuitBreakerIsOpened
+		return nil, OutputForts.ErrCircuitBreakerIsOpened
 	}
 }
 

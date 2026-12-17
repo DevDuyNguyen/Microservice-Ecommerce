@@ -1,7 +1,6 @@
 package InputAdapters
 
 import (
-	OutputAdapters "Customer-Service/Adapters/Out"
 	DomainObjects "Customer-Service/Application/Domain/Domain-Objects"
 	"Customer-Service/Application/Domain/Services"
 	InputForts "Customer-Service/Application/Ports/In"
@@ -84,12 +83,12 @@ func (a *HTTPSAdapter) createCustomerAccount(w http.ResponseWriter, r *http.Requ
 		}
 	} else if errors.As(err, new(*Services.ServiceNotAvailableError)){
 		a.errorJSON(w, errors.New("This service is currently unavailable, please try again later"), http.StatusInternalServerError)
-	} else if errors.Is(err, OutputAdapters.ErrSomethingWentWrong){
+	} else if errors.Is(err, InputForts.ErrSomethingWentWrongInInPutPortExecution){
 		a.errorJSON(w, err, http.StatusInternalServerError)
 	} else if errors.As(err, new(*Services.ValidationError)){
 		a.errorJSON(w, err, http.StatusBadRequest)
 	} else{
-		a.logger.PrintError(err.Error(), map[string]string{"location":"HTTPSAdapter.createCustomerAccount()"})	
+		log.Panicf("Unknown error: %v", err)
 	}
 }
 

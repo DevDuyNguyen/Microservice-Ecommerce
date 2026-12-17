@@ -1,7 +1,6 @@
 package Services
 
 import (
-	OutputAdapters "Customer-Service/Adapters/Out"
 	DomainObjects "Customer-Service/Application/Domain/Domain-Objects"
 	InputForts "Customer-Service/Application/Ports/In"
 	OutputForts "Customer-Service/Application/Ports/Out"
@@ -74,8 +73,8 @@ func (s *CreatingCustomerAccountService) newCustomerAccountValidation(customer D
 	}
 	isEmailAlreadyExist,err:=s.forCRUDCustomerAccount.IsThereAnyExistingCustomerAccountWithEmail(customer.Email)
 	if err!=nil{
-		if errors.Is(err,OutputAdapters.ErrSomethingWentWrong){
-			return false, ErrSomethingWentWrong
+		if errors.Is(err,OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return false, InputForts.ErrSomethingWentWrongInInPutPortExecution
 		} else{
 			log.Panicf("unknown error: %v", err)
 		}
@@ -95,10 +94,12 @@ func (s *CreatingCustomerAccountService) newCustomerAccountValidation(customer D
 	}
 	is_valid_physical_addr,err:=s.forCheckingValidPhysicalAddress.IsPhysicalAddressValid(customer.PhysicalAddress)
 	if err!=nil{
-		if errors.Is(err, OutputAdapters.ErrCircuitBreakerIsOpened){
+		if 
+		errors.Is(err, OutputForts.ErrCircuitBreakerIsOpened)||
+		errors.Is(err, OutputForts.ErrRequestTimeOut){
 			return false, &ServiceNotAvailableError{Mess: "Cannot check if physical address is valid"}
-		} else if errors.Is(err, OutputAdapters.ErrSomethingWentWrong){
-			return false, ErrSomethingWentWrong
+		} else if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return false, InputForts.ErrSomethingWentWrongInInPutPortExecution
 		} else{
 			log.Panicf("unknown error: %v", err)
 		}
@@ -115,7 +116,7 @@ func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObj
 	if !isCustomerInfoValid{
 		if errors.As(err, new(*ValidationError)) || 
 		errors.As(err, new(*ServiceNotAvailableError)) ||
-		errors.Is(err, OutputAdapters.ErrSomethingWentWrong){
+		errors.Is(err, InputForts.ErrSomethingWentWrongInInPutPortExecution){
 			return err
 		} else{
 			log.Panicf("unknown error: %v", err)
@@ -130,7 +131,7 @@ func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObj
 	time_to_live, err:=strconv.Atoi(os.Getenv("TOKEN_TIME_TO_LIVE"))
 	if err!=nil{
 		s.logger.PrintError(err.Error(), map[string]string{"location":"CreatingCustomerAccountService.CustomerRegistration()"})
-		return ErrSomethingWentWrong
+		return InputForts.ErrSomethingWentWrongInInPutPortExecution
 	}
 
 	verification_token, err:=s.forGeneratingAndComparingHashedToken.GenerateHashedToken(time.Hour*time.Duration(time_to_live))
@@ -138,7 +139,7 @@ func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObj
 	//create unactivated customer account using outbox pattern
 	err=s.forCRUDCustomerAccount.CreateNewUnactivatedCustomerAccount(customer, verification_token)
 	if err!=nil{
-		if errors.Is(err, OutputAdapters.ErrSomethingWentWrong){
+		if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
 			return err
 		} else{
 			log.Panicf("unknown error: %v", err)
