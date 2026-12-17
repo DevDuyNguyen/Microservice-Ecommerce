@@ -12,3 +12,11 @@ desktop.ini
 
 # Optional: ignore the entire .obsidian folder if you only want notes
 .obsidian/
+
+#env file
+*.env
+*.env.*
+
+#container volume
+/Project/container-volumes/customer-service-db/
+/Project/container-volumes/rabbitmq/
