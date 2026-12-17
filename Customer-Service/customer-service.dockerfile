@@ -8,4 +8,5 @@ RUN CGO_ENABLED=0 go build -o customer-service .
 FROM alpine
 WORKDIR /app
 COPY --from=build /app/customer-service /app/
-CMD ["./notification-service"]
+EXPOSE 3000
+CMD ["./customer-service"]

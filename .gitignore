@@ -16,3 +16,7 @@ desktop.ini
 #env file
 *.env
 *.env.*
+
+#container volume
+/Project/container-volumes/customer-service-db/
+/Project/container-volumes/rabbitmq/

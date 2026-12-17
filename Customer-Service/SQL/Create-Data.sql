@@ -19,7 +19,7 @@ CREATE TABLE VerificationToken (
     Expires_at     TIMESTAMPTZ NOT NULL
 );
 
-CREATE TABLE "RelayMessage" (
+CREATE TABLE RelayMessage (
     id     BIGINT GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     Message TEXT NOT NULL
 );

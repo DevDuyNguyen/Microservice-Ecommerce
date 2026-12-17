@@ -19,9 +19,13 @@ import (
 // This main function is already considered as a CompositionRoot, so I will not write a dedicated CompositionRoot anymore
 func main() {
 	// Load the default ".env" file from the current directory.
-    if err := godotenv.Load(); err != nil {
-        log.Panicf("no .env file found, using existing environment variables")
-    }
+	if os.Getenv("IS_CONTAINERIZED")==""{
+		if err := godotenv.Load(); err != nil {
+			log.Panicf("no .env file found, using existing environment variables")
+		}
+	} else{
+		fmt.Println("App is started in containerized environment")
+	}
 
 	raw := os.Getenv("FAILURE_THRESHOLD")
 	failure_threshold, err := strconv.Atoi(raw)

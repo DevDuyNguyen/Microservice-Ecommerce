@@ -55,11 +55,11 @@ func NewRabbitMQAdapter(logger MyLogger.LoggerI) (*RabbitMQAdapter,error){
 func connectToRabbitMQ() (*amqp.Connection, error){
 	noConnectionAmtempt, err:=strconv.Atoi(os.Getenv("NO_RABBITMQ_CONNECTION_AMTEMPT"))
 	if err!=nil{
-		return nil, err
+		log.Panicf("Unknown error: %v", err)
 	}
 	coolDownTime, err:=strconv.Atoi(os.Getenv("RABBITMQ_CONNECTION_AMTEMPT_COOLDOWN_TIME"))
 	if err!=nil{
-		return nil, err
+		log.Panicf("Unknown error: %v", err)
 	}
 
 	var connectionError error
@@ -124,6 +124,11 @@ func (a *RabbitMQAdapter) PublishCommandForCustomerAccountEmailVerification(comm
 		log.Panicf("Cannot open a rabbitmq channel, error: %v", err)
 	}
 	defer ch.Close()
+
+	err=ch.Confirm(false)
+	if err != nil {
+		log.Panicf("Cannot put channel in confirm mode, error: %v", err)
+	}
 
 	const confirmTimeout = 5 * time.Second
 	confirm, err := ch.PublishWithDeferredConfirmWithContext(

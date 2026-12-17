@@ -17,6 +17,7 @@ import (
 type rabbitMQAdapter struct {
 	rabbitmqConnection *amqp.Connection
 	sendingMailNotificationService *services.SendingMailNotificationService
+	handlingEmailNotificationQueue string
 }
 
 func NewRabbitMQAdapter(sendingMailNotificationService *services.SendingMailNotificationService) (*rabbitMQAdapter,error){
@@ -26,13 +27,22 @@ func NewRabbitMQAdapter(sendingMailNotificationService *services.SendingMailNoti
 	
 	conn, err := connectToRabbitMQ()
 	if err!=nil{
-		log.Fatal(err)
+		log.Panicf("Cannot connect to rabbitmq, error: %v", err)
 	}
 
-	return &rabbitMQAdapter{
+	adapter:=rabbitMQAdapter{
 		rabbitmqConnection: conn,
 		sendingMailNotificationService: sendingMailNotificationService,
-	}, nil
+	}
+	//initialize the rabbitmq
+	noGoRoutine:=1
+	end_signal_chan:=make(chan int)
+	go adapter.initializeRabbitMQForHandlingRequestForEmailNotification(end_signal_chan)
+	for ; noGoRoutine>0; noGoRoutine=noGoRoutine-1{
+		<-end_signal_chan
+	}
+
+	return &adapter, nil
 }
 
 func connectToRabbitMQ() (*amqp.Connection, error){
@@ -61,6 +71,64 @@ func connectToRabbitMQ() (*amqp.Connection, error){
 	return nil, errors.New(fmt.Sprintf("Connection fails after %d tries. Error: %s", noConnectionAmtempt,connectionError.Error()))
 }
 
+func (a *rabbitMQAdapter) initializeRabbitMQForHandlingRequestForEmailNotification(end_signal_chan chan <-int) (error){
+	defer func(){
+		end_signal_chan<-1
+	}()
+	
+	//open an exclusive channel for this go routine
+	ch, err := a.rabbitmqConnection.Channel()
+	if err != nil {
+		log.Panicf("Cannot get rabbitmq channel, error: %v", err)
+	}
+	defer ch.Close()
+
+	//declare an exchange that clients can publish message to notification service
+	exchange_name:=os.Getenv("EMAIL_NOTIFICATION_EXCHANGE_NAME")
+	err = ch.ExchangeDeclare(
+		exchange_name,   // name
+		"direct", // type
+		true,     // durability
+		false,    // auto-deleted
+		false,    // internal
+		false,    // no-wait
+		nil,      // arguments
+	)
+	if err!=nil{
+		log.Panicf("Cannot create exchange, error: %v", err)
+	}
+
+	//declare a queue for listening of incoming email notification request
+	q, err := ch.QueueDeclare(
+		os.Getenv("EMAIL_NOTIFICATION_QUEUE_NAME"), // name
+		true,    // durability
+		false,   // delete when unused
+		false,   // exclusive
+		false,   // no-wait
+		amqp.Table{
+			amqp.QueueTypeArg: amqp.QueueTypeQuorum,
+		},
+	)
+	if err!=nil{
+		log.Panicf("Cannot create queue, error: %v", err)
+	}
+	a.handlingEmailNotificationQueue=q.Name
+	
+	//bind email notification queue to email notification exchange
+	err = ch.QueueBind(
+		q.Name, // queue name
+		os.Getenv("EMAIL_NOTIFICATION_BINDING_KEY"),// routing key
+		exchange_name, // exchange
+		false, //noWait 
+		nil, //arguments
+	)
+	if err!=nil{
+		log.Panicf("Cannot bind a queue to an exchange, error: %v", err)
+	}
+
+	return nil
+}
+
 func (a *rabbitMQAdapter) CloseRabbitMQConnection() (error){
 	err:=a.rabbitmqConnection.Close()
 	if err!=nil{
@@ -83,51 +151,10 @@ func (a *rabbitMQAdapter) HandlingRequestForEmailNotification(end_signal_channel
 		log.Fatal(err)
 	}
 
-	//declare an exchange that clients can publish message to notification service
-	exchange_name:=os.Getenv("EMAIL_NOTIFICATION_EXCHANGE_NAME")
-	err = ch.ExchangeDeclare(
-		exchange_name,   // name
-		"direct", // type
-		true,     // durability
-		false,    // auto-deleted
-		false,    // internal
-		false,    // no-wait
-		nil,      // arguments
-	)
-	if err!=nil{
-		log.Fatal(err)
-	}
-
-	//declare a queue for listening of incoming email notification request
-	q, err := ch.QueueDeclare(
-		os.Getenv("EMAIL_NOTIFICATION_QUEUE_NAME"), // name
-		true,    // durability
-		false,   // delete when unused
-		false,   // exclusive
-		false,   // no-wait
-		amqp.Table{
-			amqp.QueueTypeArg: amqp.QueueTypeQuorum,
-		},
-	)
-	if err!=nil{
-		log.Fatal(err)
-	}
-	
-	//bind email notification queue to email notification exchange
-	err = ch.QueueBind(
-		q.Name, // queue name
-		os.Getenv("EMAIL_NOTIFICATION_BINDING_KEY"),// routing key
-		exchange_name, // exchange
-		false, //noWait 
-		nil, //arguments
-	)
-	if err!=nil{
-		log.Fatal(err)
-	}
 
 	//register to email-notification-queue
 	msgs, err := ch.Consume(
-		q.Name, // queue
+		a.handlingEmailNotificationQueue, // queue
 		"",     // consumer
 		false,   // auto-ack
 		false,  // exclusive
@@ -136,7 +163,7 @@ func (a *rabbitMQAdapter) HandlingRequestForEmailNotification(end_signal_channel
 		nil,    // args
 	)
 	if err!=nil{
-		log.Fatal(err)
+		log.Panicf("Cannot register to a queue, error: %v", err)
 	}
 
 	//handling the email notification requests

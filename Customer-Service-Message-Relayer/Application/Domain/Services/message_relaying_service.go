@@ -57,10 +57,14 @@ func (a *MessageRelayingService) StartRelayingMessages() error{
 
 	var relay_messages []OutputPorts.CommandMessage
 	message_id_chan:=make(chan int, no_message_for_relaying)
+	var process_message_id int
 
 
 	for{
 		relay_messages, err=a.forRetrievingToBeRelayedMessage.RetrieveNMessageForRelaying(no_message_for_relaying)
+
+		// fmt.Printf("no of relay message: %d", len(relay_messages))
+
 		if err!=nil{
 			if errors.Is(err, OutputAdapters.ErrSomeThingWentWrong){
 				return err
@@ -87,7 +91,8 @@ func (a *MessageRelayingService) StartRelayingMessages() error{
 			}(message, message_id_chan)
 		}
 
-		for process_message_id:= range message_id_chan{
+		for i:=0; i<len(relay_messages); i+=1{
+			process_message_id=<-message_id_chan
 			if process_message_id!=-1{
 				a.forRetrievingToBeRelayedMessage.RemoveCommandMessageByID(process_message_id)
 			}

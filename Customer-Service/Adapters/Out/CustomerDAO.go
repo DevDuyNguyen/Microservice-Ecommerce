@@ -5,9 +5,19 @@ import (
 	OutputForts "Customer-Service/Application/Ports/Out"
 	MyLogger "Customer-Service/helpers/Logger"
 	"database/sql"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"os"
 )
+
+//The command message format exposed by Notification Service for sending email notification
+type Email struct {
+	From    string `json:"from"`
+	To      string `json:"to"`
+	Subject string `json:"subject"`
+	Body    string `json:"body"`
+}
 
 //implement ForCRUDCustomerAccount (port For CRUD cusomer account)
 type CustomerDAO struct {
@@ -65,6 +75,21 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 			"location":"CustomerDAO.CreateNewUnactivatedCustomerAccount()",
 		})
 	}
+	
+	email_verification:=Email{
+		From: os.Getenv("COMPANY_EMAIL"),
+		To: customer_acc.Email,
+		Subject: "Account Activation",
+		Body: fmt.Sprintf("Account email:%s, verification token:%s", customer_acc.Email, verification_token.PlainTextToken),
+	}
+	email_notification_command_message, err:=json.Marshal(email_verification)
+	if err!=nil{
+		dao.logger.PrintError("Cannot convert go struct to text json", map[string]string{
+			"location":"CustomerDAO",
+		})
+		return ErrSomethingWentWrong
+	}
+
 	tx, err := conn.Begin()
 	if err!=nil{
 		dao.logger.PrintError("Cannot begin a transaction", map[string]string{
@@ -105,11 +130,7 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 	_,err=tx.Exec(`
 	INSERT INTO RelayMessage(Message)
 	VALUES ($1)
-	`,
-	fmt.Sprintf(`{
-	"customer_email":%s,
-	"verification_token":%s
-	}`, customer_acc.Email, verification_token.PlainTextToken))
+	`,email_notification_command_message)
 	if err!=nil{
 		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
 		return ErrSomethingWentWrong
