@@ -146,8 +146,8 @@ func (a *HTTPSAdapter) activateCustomerAccount(w http.ResponseWriter, r *http.Re
 
 func (a *HTTPSAdapter) checkLogin(w http.ResponseWriter, r *http.Request){
 	login_info:=struct{
-		Email string
-		Password string
+		Email string `json:"email"`
+		Password string `json:"password"`
 	}{}
 
 	err:=a.readJSON(w, r, &login_info)

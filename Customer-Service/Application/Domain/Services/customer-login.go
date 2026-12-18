@@ -32,6 +32,7 @@ func NewCustomerLoginService(
 	return &CustomerLoginService{
 		logger: logger,
 		forHasingAndComparingPassword: forHasingAndComparingPassword,
+		forCRUDCustomerAccount: forCRUDCustomerAccount,
 	}
 }
 
