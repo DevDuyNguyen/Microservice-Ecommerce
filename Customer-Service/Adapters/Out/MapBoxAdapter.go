@@ -76,9 +76,6 @@ func (mbAdapter *MapboxAdapter) IsPhysicalAddressValid(address string) (bool, er
 		}
 		defer resp.Body.Close()
 
-
-		
-		
 		if resp.StatusCode != http.StatusOK {
 			body, err := io.ReadAll(resp.Body)
 			if err != nil {
