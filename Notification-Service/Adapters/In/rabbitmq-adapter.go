@@ -178,6 +178,7 @@ func (a *rabbitMQAdapter) HandlingRequestForEmailNotification(end_signal_channel
 		if err!=nil{
 			log.Fatal(err)
 		}
+		msg.Ack(true)
 	}
 
 	end_signal_channel<-1

@@ -24,7 +24,7 @@ Message channel: customer-account-update-notification
 
 Event message format: JSON
 
-Topic: new-customer
+Topic: customer.created
 
 ```json
 {
@@ -44,36 +44,34 @@ Message channel: customer-account-update-notification
 
 Event message format: JSON
 
-Topic: customer-update
+Topic: customer.updated
 
 ```json
 {
-    "object_under_update":"whole",
-    "update_data":{
-        {
-            "id":12
-            "name":"Duy Nguyen",
-        	"email": "Duy3@gmail.com",
-            "phone_number": "0454128401",
-            "password": "...",
-            "status": "active"
-            "physical_address": "2 Lincoln Memorial Cir NW, Washington, District of Columbia 20024, United States"
-        }
-    }
+    "id":12
+    "name":"Duy Nguyen",
+    "email": "Duy3@gmail.com",
+    "phone_number": "0454128401",
+    "password": "...",
+    "status": "active"
+    "physical_address": "2 Lincoln Memorial Cir NW, Washington, District of Columbia 20024, United States"
 }
 ```
 
-```json
-{
-    "object_under_update":"status", //can be apply for other fields, 
-    //except password
-    "update_data":"active"
-}
-```
+Topic: customer.status.updated
 
 ```json
 {
-    "object_under_update":"password",
+    "id":111,
+    "state":"active"
+}
+```
+
+Topic: customer.password.updated
+
+```json
+{
+    "id":111,
     "update_data":{
         "password":"...",
         "update_time":"..."
