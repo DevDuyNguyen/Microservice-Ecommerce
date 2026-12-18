@@ -20,3 +20,4 @@ desktop.ini
 #container volume
 /Project/container-volumes/customer-service-db/
 /Project/container-volumes/rabbitmq/
+/Project/container-volumes/mailhog/
