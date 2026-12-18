@@ -291,3 +291,54 @@ func (dao *CustomerDAO) GetCustomerDetailByEmail(email string) (DomainObjects.Cu
 
 	return customer_info, nil
 }
+
+func (dao *CustomerDAO) GetCustomerPasswordByEmail(email string) (string, error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(), map[string]string{
+			"location":"CustomerDAO.GetCustomerPasswordByEmail()",
+		})
+	}
+
+	row:= conn.QueryRow("SELECT Password FROM Customer WHERE Email=$1", email)
+	var hashed_password string
+	err:=row.Scan(&hashed_password)
+	if err!=nil{
+		if errors.Is(err, sql.ErrNoRows){
+			return "", OutputForts.ErrNoMatchingCustomerAccount
+		} else{
+			dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.GetCustomerDetailByEmail()"})
+			return "", OutputForts.ErrSomethingWentWrongInOutputPortExecution
+		}
+	}
+
+	return hashed_password, nil
+}
+
+func (dao *CustomerDAO) IsCustomerActive(email string) (bool, error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(), map[string]string{
+			"location":"CustomerDAO.IsCustomerActive()",
+		})
+	}
+
+	
+	row:= conn.QueryRow(`
+	SELECT Status FROM Customer WHERE Email=$1
+	`, email)
+
+	var status string
+
+	err:=row.Scan(&status)
+	if err!=nil{
+		if errors.Is(err, sql.ErrNoRows){
+			return false, OutputForts.ErrNoMatchingCustomerAccount
+		} else{
+			dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsCustomerActive()"})
+			return false, OutputForts.ErrSomethingWentWrongInOutputPortExecution
+		}
+	} else{
+		return status==string(DomainObjects.Active), nil
+	}
+}

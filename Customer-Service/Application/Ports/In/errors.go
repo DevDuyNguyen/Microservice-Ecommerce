@@ -8,6 +8,7 @@ import (
 var ErrSomethingWentWrongInInPutPortExecution = errors.New("Something went wrong in the input port execution")
 var ErrVerificationTokenDoesNotMatch = errors.New("Customer's verification token does not match database's verification token")
 var ErrAccountStateIsNotUnActivated = errors.New("Cusomter account is not unactivated")
+var ErrAccountStateIsNotActive = errors.New("Cusomter account is not active")
 
 type ServiceNotAvailableError struct{
 	Mess string
