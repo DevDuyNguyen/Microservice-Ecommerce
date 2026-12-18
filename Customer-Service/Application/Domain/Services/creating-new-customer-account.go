@@ -1,8 +1,8 @@
 package Services
 
 import (
-	OutputAdapters "Customer-Service/Adapters/Out"
 	DomainObjects "Customer-Service/Application/Domain/Domain-Objects"
+	InputForts "Customer-Service/Application/Ports/In"
 	OutputForts "Customer-Service/Application/Ports/Out"
 	MyLogger "Customer-Service/helpers/Logger"
 	"errors"
@@ -69,40 +69,42 @@ func (s *CreatingCustomerAccountService) newCustomerAccountValidation(customer D
 	}
 	//check if valid address with MapBox
 	if customer.Email=="" && isValidEmail(customer.Email){
-		return false, &ValidationError{Field: "Email", Mess: "Customer email is not provided"}
+		return false, &InputForts.ValidationError{Field: "Email", Mess: "Customer email is not provided"}
 	}
 	isEmailAlreadyExist,err:=s.forCRUDCustomerAccount.IsThereAnyExistingCustomerAccountWithEmail(customer.Email)
 	if err!=nil{
-		if errors.Is(err,OutputAdapters.ErrSomethingWentWrong){
-			return false, ErrSomethingWentWrong
+		if errors.Is(err,OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return false, InputForts.ErrSomethingWentWrongInInPutPortExecution
 		} else{
 			log.Panicf("unknown error: %v", err)
 		}
 	} else if isEmailAlreadyExist{
-		return false, &ValidationError{Field: "Email", Mess: "Customer email already existed"}
+		return false, &InputForts.ValidationError{Field: "Email", Mess: "Customer email already existed"}
 	}
 
 	if customer.PhoneNumber=="" &&  isValidPhone(customer.PhoneNumber){
-		return false, &ValidationError{Field: "Phone Number", Mess: "Customer phone number is not valid"}
+		return false, &InputForts.ValidationError{Field: "Phone Number", Mess: "Customer phone number is not valid"}
 	}
 	if customer.Password=="" && customer.Password!=customer.ConfirmPassword{
-		return false, &ValidationError{Field: "Password", Mess: "Customer password is not valid"}
+		return false, &InputForts.ValidationError{Field: "Password", Mess: "Customer password is not valid"}
 	}
 	//check if valid address with MapBox 
 	if customer.PhysicalAddress==""{
-		return false, &ValidationError{Field: "Physical Address", Mess: "Physical address is not provided"}
+		return false, &InputForts.ValidationError{Field: "Physical Address", Mess: "Physical address is not provided"}
 	}
 	is_valid_physical_addr,err:=s.forCheckingValidPhysicalAddress.IsPhysicalAddressValid(customer.PhysicalAddress)
 	if err!=nil{
-		if errors.Is(err, OutputAdapters.ErrCircuitBreakerIsOpened){
-			return false, &ServiceNotAvailableError{Mess: "Cannot check if physical address is valid"}
-		} else if errors.Is(err, OutputAdapters.ErrSomethingWentWrong){
-			return false, ErrSomethingWentWrong
+		if 
+		errors.Is(err, OutputForts.ErrCircuitBreakerIsOpened)||
+		errors.Is(err, OutputForts.ErrRequestTimeOut){
+			return false, &InputForts.ServiceNotAvailableError{Mess: "Cannot check if physical address is valid"}
+		} else if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return false, InputForts.ErrSomethingWentWrongInInPutPortExecution
 		} else{
 			log.Panicf("unknown error: %v", err)
 		}
 	} else if is_valid_physical_addr==false{
-		return false, &ValidationError{Field: "Physical Address", Mess: "Physical address is not valid"}
+		return false, &InputForts.ValidationError{Field: "Physical Address", Mess: "Physical address is not valid"}
 	}
 
 	return true, nil
@@ -112,9 +114,9 @@ func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObj
 	//Validate customer account registration information
 	isCustomerInfoValid, err:=s.newCustomerAccountValidation(customer)
 	if !isCustomerInfoValid{
-		if errors.As(err, new(*ValidationError)) || 
-		errors.As(err, new(*ServiceNotAvailableError)) ||
-		errors.Is(err, OutputAdapters.ErrSomethingWentWrong){
+		if errors.As(err, new(*InputForts.ValidationError)) || 
+		errors.As(err, new(*InputForts.ServiceNotAvailableError)) ||
+		errors.Is(err, InputForts.ErrSomethingWentWrongInInPutPortExecution){
 			return err
 		} else{
 			log.Panicf("unknown error: %v", err)
@@ -129,7 +131,7 @@ func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObj
 	time_to_live, err:=strconv.Atoi(os.Getenv("TOKEN_TIME_TO_LIVE"))
 	if err!=nil{
 		s.logger.PrintError(err.Error(), map[string]string{"location":"CreatingCustomerAccountService.CustomerRegistration()"})
-		return ErrSomethingWentWrong
+		return InputForts.ErrSomethingWentWrongInInPutPortExecution
 	}
 
 	verification_token, err:=s.forGeneratingAndComparingHashedToken.GenerateHashedToken(time.Hour*time.Duration(time_to_live))
@@ -137,11 +139,71 @@ func (s *CreatingCustomerAccountService) CustomerRegistration(customer DomainObj
 	//create unactivated customer account using outbox pattern
 	err=s.forCRUDCustomerAccount.CreateNewUnactivatedCustomerAccount(customer, verification_token)
 	if err!=nil{
-		if errors.Is(err, OutputAdapters.ErrSomethingWentWrong){
+		if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
 			return err
 		} else{
 			log.Panicf("unknown error: %v", err)
 		}
 	}
 	return nil
+}
+
+//HERE HERE HERE, STOP HERE
+func (s *CreatingCustomerAccountService) CustomerAccountActivation(customer_email string, verification_token string)(DomainObjects.Customer,error){
+	is_unactivated,err:=s.forCRUDCustomerAccount.IsAccountWithEmailUnActivated(customer_email)
+	if err!=nil{
+		if 
+		errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount)||
+		errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return DomainObjects.Customer{}, err
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+	}
+	
+	if !is_unactivated{
+		return DomainObjects.Customer{}, InputForts.ErrAccountStateIsNotUnActivated
+	}
+
+	hashed_token, err:=s.forCRUDCustomerAccount.GetValidVerificationTokenByAccountEmail(customer_email)
+	if err!=nil{
+		if 
+		errors.Is(err, OutputForts.ErrAccountDoesNotHaveVerificationToken)||
+		errors.Is(err, OutputForts.ErrVerificationTokenExpired){
+			return DomainObjects.Customer{}, err
+		} else if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return DomainObjects.Customer{}, InputForts.ErrSomethingWentWrongInInPutPortExecution
+		}
+	}
+
+	is_match,err:= s.forGeneratingAndComparingHashedToken.Compare(hashed_token, verification_token)
+	if err!=nil{
+		s.logger.PrintError(err.Error(), map[string]string{"location":"CreatingCustomerAccountService.CustomerAccountActivation()"})
+		return DomainObjects.Customer{}, InputForts.ErrSomethingWentWrongInInPutPortExecution
+	}
+	if !is_match{
+		return DomainObjects.Customer{}, InputForts.ErrVerificationTokenDoesNotMatch
+	}
+
+	err=s.forCRUDCustomerAccount.ActivateCustomerAccountByEmail(customer_email)
+	if err!=nil{
+		if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return DomainObjects.Customer{}, InputForts.ErrSomethingWentWrongInInPutPortExecution
+		} else if 
+		errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount)||
+		errors.Is(err, OutputForts.ErrAccountDoesNotHaveVerificationToken){
+			return DomainObjects.Customer{}, err
+		}
+	}
+
+	customer_info,err:=s.forCRUDCustomerAccount.GetCustomerDetailByEmail(customer_email)
+	if err!=nil{
+		if 
+		errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount)||
+		errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			log.Panicf("Something went wrong, we have just activated an account, but can't retrieve that account info")
+		}
+	}
+
+	return customer_info, nil
 }
