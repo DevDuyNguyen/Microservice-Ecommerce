@@ -105,17 +105,17 @@ func (a *HTTPSAdapter) activateCustomerAccount(w http.ResponseWriter, r *http.Re
 		} else if errors.Is(err,OutputForts.ErrSomethingWentWrongInOutputPortExecution){
 			a.errorJSON(w, errors.New("Something went wrong"), http.StatusInternalServerError)
 		} else if errors.Is(err, InputForts.ErrAccountStateIsNotUnActivated){
-			a.errorJSON(w, err, http.StatusInternalServerError)
+			a.errorJSON(w, err, http.StatusBadRequest)
 		} else if errors.Is(err, OutputForts.ErrAccountDoesNotHaveVerificationToken){
-			a.errorJSON(w, err, http.StatusInternalServerError)
+			a.errorJSON(w, err, http.StatusBadRequest)
 		} else if errors.Is(err, OutputForts.ErrVerificationTokenExpired){
-			a.errorJSON(w, err, http.StatusInternalServerError)
+			a.errorJSON(w, err, http.StatusBadRequest)
 		} else if errors.Is(err, InputForts.ErrVerificationTokenDoesNotMatch){
-			a.errorJSON(w, err, http.StatusInternalServerError)
+			a.errorJSON(w, err, http.StatusBadRequest)
 		} else if errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount){
-			a.errorJSON(w, err, http.StatusInternalServerError)
-		} else if errors.Is(err, OutputForts.ErrAccountDoesNotHaveVerificationToken){
-			a.errorJSON(w, err, http.StatusInternalServerError)
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else{
+			log.Panicf("Unknown error: %v", err)
 		}
 		return
 	}
