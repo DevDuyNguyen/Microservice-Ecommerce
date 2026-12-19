@@ -4,7 +4,7 @@
 
 # Notification Service
 
-## Command Message: Sending a mail notification
+## Inbound Command Message: Sending a mail notification
 
 Message channel: sending-email-notification
 Command message format: using JSON format
@@ -18,7 +18,9 @@ Command message format: using JSON format
 }
 ```
 
-## Event Message: New customer account
+# Customer serivce
+
+## Outbound Event Message: New customer account
 
 Message channel: customer-account-update-notification
 
@@ -30,7 +32,7 @@ Topic: customer.created
 {
     "id":12
     "name":"Duy Nguyen",
-	"email": "Duy3@gmail.com",
+    "email": "Duy3@gmail.com",
     "phone_number": "0454128401",
     "password": "...",
     "status": "active"
@@ -38,7 +40,7 @@ Topic: customer.created
 }
 ```
 
-## Event Message: Update customer account
+## Outbound Event Message: Update customer account
 
 Message channel: customer-account-update-notification
 
@@ -78,9 +80,3 @@ Topic: customer.password.updated
     }
 }
 ```
-
-
-
-
-
-

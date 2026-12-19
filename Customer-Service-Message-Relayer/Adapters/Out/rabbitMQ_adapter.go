@@ -27,6 +27,25 @@ type RabbitMQAdapter struct{
 	logger MyLogger.LoggerI
 }
 
+type ExchangeAndRoutingKey struct{
+	exchange string
+	routing_key string
+	exchange_type string
+}
+
+var EventType2ExchangeAndRoutingKey= map[string]ExchangeAndRoutingKey{
+	os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_TYPE"):{
+		exchange: os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_EXCHANGE"),
+		routing_key: os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_ROUTING_KEY"),
+		exchange_type: os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_EXCHANGE_TYPE"),
+	},
+	os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_TYPE"):{
+		exchange: os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_EXCHANGE"),
+		routing_key: os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_ROUTING_KEY"),
+		exchange_type: os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_EXCHANGE_TYPE"),
+	},
+}
+
 func NewRabbitMQAdapter(logger MyLogger.LoggerI) (*RabbitMQAdapter,error){
 	if logger==nil{
 		log.Panic("Logger is not provided")
@@ -44,7 +63,7 @@ func NewRabbitMQAdapter(logger MyLogger.LoggerI) (*RabbitMQAdapter,error){
 	//initialize the rabbitmq
 	noGoRoutine:=1
 	end_signal_chan:=make(chan int)
-	go adapter.initializeRabbitMQForSendingCommandMessageForEmailNotification(end_signal_chan)
+	go adapter.initializeRabbitMQ(end_signal_chan)
 	for ; noGoRoutine>0; noGoRoutine=noGoRoutine-1{
 		<-end_signal_chan
 	}
@@ -78,7 +97,7 @@ func connectToRabbitMQ() (*amqp.Connection, error){
 	return nil, errors.New(fmt.Sprintf("Connection fails after %d tries. Error: %s", noConnectionAmtempt,connectionError.Error()))
 }
 
-func (a *RabbitMQAdapter) initializeRabbitMQForSendingCommandMessageForEmailNotification(end_signal_chan chan <-int) (error){
+func (a *RabbitMQAdapter) initializeRabbitMQ(end_signal_chan chan <-int) (error){
 	defer func(){
 		end_signal_chan<-1
 	}()
@@ -90,19 +109,20 @@ func (a *RabbitMQAdapter) initializeRabbitMQForSendingCommandMessageForEmailNoti
 	}
 	defer ch.Close()
 
-	//declare an exchange that clients can publish message to notification service
-	exchange_name:=os.Getenv("EMAIL_NOTIFICATION_EXCHANGE_NAME")
-	err = ch.ExchangeDeclare(
-		exchange_name,   // name
-		"direct", // type
-		true,     // durability
-		false,    // auto-deleted
-		false,    // internal
-		false,    // no-wait
-		nil,      // arguments
-	)
-	if err!=nil{
-		log.Panicf("Cannot create exchange, error: %v", err)
+	for _, exchange_and_routingkey:= range EventType2ExchangeAndRoutingKey{
+		//declare an exchange that clients can publish message to notification service
+		err = ch.ExchangeDeclare(
+			exchange_and_routingkey.exchange,   // name
+			exchange_and_routingkey.exchange_type, // type
+			true,     // durability
+			false,    // auto-deleted
+			false,    // internal
+			false,    // no-wait
+			nil,      // arguments
+		)
+		if err!=nil{
+			log.Panicf("Cannot create exchange, error: %v", err)
+		}
 	}
 
 	return nil
@@ -116,8 +136,7 @@ func (a *RabbitMQAdapter) CloseRabbitMQConnection() (error){
 	return nil
 }
 
-//[not done: have not learnt about Mandatory=true when publishing a message to an exchange]
-func (a *RabbitMQAdapter) PublishCommandForCustomerAccountEmailVerification(command OutputPorts.CommandMessage) (bool,error){
+func (a *RabbitMQAdapter) PublishMessage(message OutputPorts.EventMessage) (bool,error){
 	//open an exclusive channel for this go routine
 	ch, err := a.rabbitmqConnection.Channel()
 	if err != nil {
@@ -133,13 +152,13 @@ func (a *RabbitMQAdapter) PublishCommandForCustomerAccountEmailVerification(comm
 	const confirmTimeout = 5 * time.Second
 	confirm, err := ch.PublishWithDeferredConfirmWithContext(
 		context.TODO(),
-		os.Getenv("EMAIL_NOTIFICATION_EXCHANGE_NAME"),
-		os.Getenv("EMAIL_NOTIFICATION_BINDING_KEY"), 
+		EventType2ExchangeAndRoutingKey[message.EventType].exchange,
+		EventType2ExchangeAndRoutingKey[message.EventType].routing_key, 
 		false, 
 		false, 
 		amqp.Publishing {
 			ContentType: "application/json",
-			Body:        []byte(command.Message),
+			Body:        []byte(message.Message),
 		},
 	)
 	if err!=nil{
@@ -161,3 +180,49 @@ func (a *RabbitMQAdapter) PublishCommandForCustomerAccountEmailVerification(comm
 		return true, nil
 	}
 }
+
+//[not done: have not learnt about Mandatory=true when publishing a message to an exchange]
+// func (a *RabbitMQAdapter) PublishCommandForCustomerAccountEmailVerification(command OutputPorts.CommandMessage) (bool,error){
+// 	//open an exclusive channel for this go routine
+// 	ch, err := a.rabbitmqConnection.Channel()
+// 	if err != nil {
+// 		log.Panicf("Cannot open a rabbitmq channel, error: %v", err)
+// 	}
+// 	defer ch.Close()
+
+// 	err=ch.Confirm(false)
+// 	if err != nil {
+// 		log.Panicf("Cannot put channel in confirm mode, error: %v", err)
+// 	}
+
+// 	const confirmTimeout = 5 * time.Second
+// 	confirm, err := ch.PublishWithDeferredConfirmWithContext(
+// 		context.TODO(),
+// 		os.Getenv("EMAIL_NOTIFICATION_EXCHANGE_NAME"),
+// 		os.Getenv("EMAIL_NOTIFICATION_BINDING_KEY"), 
+// 		false, 
+// 		false, 
+// 		amqp.Publishing {
+// 			ContentType: "application/json",
+// 			Body:        []byte(command.Message),
+// 		},
+// 	)
+// 	if err!=nil{
+// 		a.logger.PrintError(err.Error(), map[string]string{"location":"RabbitMQAdapter.PublishCommandForCustomerAccountEmailVerification()"})
+// 		return false, ErrSomeThingWentWrong
+// 	}
+
+// 	// Wait for the confirmation, with a per-wait timeout
+// 	ctx, cancel := context.WithTimeout(context.TODO(), confirmTimeout)
+// 	acked, err := confirm.WaitContext(ctx)
+// 	cancel()
+// 	if err != nil {
+// 		a.logger.PrintError(err.Error(), map[string]string{"location":"RabbitMQAdapter.PublishCommandForCustomerAccountEmailVerification()"})
+// 		return false, ErrSomeThingWentWrong
+// 	}
+// 	if !acked {
+// 		return false, nil
+// 	} else{
+// 		return true, nil
+// 	}
+// }

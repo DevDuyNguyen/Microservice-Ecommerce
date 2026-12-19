@@ -21,6 +21,11 @@ type Email struct {
 	Body    string `json:"body"`
 }
 
+// type RelayEventMessage struct{
+// 	Message string
+// 	EventType string
+// }
+
 //implement interface ForCRUDCustomerAccount (output port For CRUD cusomer account)
 type CustomerDAO struct {
 	dbMgr *DatabaseManager
@@ -90,6 +95,14 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
 	}
 
+	customer_account_payload,err:= json.Marshal(customer_acc)
+	if err!=nil{
+		dao.logger.PrintError("Cannot convert go struct to text json", map[string]string{
+			"location":"CustomerDAO",
+		})
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
 	tx, err := conn.Begin()
 	if err!=nil{
 		dao.logger.PrintError("Cannot begin a transaction", map[string]string{
@@ -128,9 +141,27 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 	}
 
 	_,err=tx.Exec(`
-	INSERT INTO RelayMessage(Message)
+	INSERT INTO RelayEventMessage(Message, EventType)
 	VALUES ($1)
-	`,email_notification_command_message)
+	`,email_notification_command_message, os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_TYPE"))
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	_,err=tx.Exec(`
+	INSERT INTO RelayEventMessage(Message, EventType)
+	VALUES ($1)
+	`,email_notification_command_message, os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_TYPE"))
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	_,err=tx.Exec(`
+	INSERT INTO RelayEventMessage(Message, EventType)
+	VALUES ($1)
+	`,customer_account_payload, os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_TYPE"))
 	if err!=nil{
 		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
 		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
