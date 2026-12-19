@@ -33,20 +33,22 @@ type ExchangeAndRoutingKey struct{
 	exchange_type string
 }
 
-var EventType2ExchangeAndRoutingKey= map[string]ExchangeAndRoutingKey{
-	os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_TYPE"):{
-		exchange: os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_EXCHANGE"),
-		routing_key: os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_ROUTING_KEY"),
-		exchange_type: os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_EXCHANGE_TYPE"),
-	},
-	os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_TYPE"):{
-		exchange: os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_EXCHANGE"),
-		routing_key: os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_ROUTING_KEY"),
-		exchange_type: os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_EXCHANGE_TYPE"),
-	},
-}
+var EventType2ExchangeAndRoutingKey map[string]ExchangeAndRoutingKey
 
 func NewRabbitMQAdapter(logger MyLogger.LoggerI) (*RabbitMQAdapter,error){
+	EventType2ExchangeAndRoutingKey=map[string]ExchangeAndRoutingKey{
+		os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_TYPE"):{
+			exchange: os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_EXCHANGE"),
+			routing_key: os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_ROUTING_KEY"),
+			exchange_type: os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_EXCHANGE_TYPE"),
+		},
+		os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_TYPE"):{
+			exchange: os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_EXCHANGE"),
+			routing_key: os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_ROUTING_KEY"),
+			exchange_type: os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_EXCHANGE_TYPE"),
+		},
+	}
+
 	if logger==nil{
 		log.Panic("Logger is not provided")
 	}

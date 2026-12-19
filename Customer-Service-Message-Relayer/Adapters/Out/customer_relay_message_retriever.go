@@ -29,7 +29,7 @@ func NewCustomerRelayMessageRetriever(dbMgr *DatabaseManager, logger MyLogger.Lo
 func (a *CustomerRelayMessageRetriever) RetrieveNMessageForRelaying(no_message_for_relaying int) ([]OutputPorts.EventMessage, error){
 	messages:=[]OutputPorts.EventMessage{}
 
-	rows,err:=a.dbMgr.GetDBConnection().Query("SELECT id, Message, EventType FROM RelayMessage LIMIT $1", no_message_for_relaying)
+	rows,err:=a.dbMgr.GetDBConnection().Query("SELECT id, Message, EventType FROM RelayEventMessage LIMIT $1", no_message_for_relaying)
 	if err!=nil{
 		a.logger.PrintError(err.Error(), map[string]string{"location":"CustomerRelayMessageRetriever.RetrieveNMessageForRelaying()"})
 		return nil, ErrSomeThingWentWrong
@@ -56,7 +56,7 @@ func (a *CustomerRelayMessageRetriever) RetrieveNMessageForRelaying(no_message_f
 
 }
 func (a *CustomerRelayMessageRetriever) RemoveCommandMessageByID(id int) {
-	_, err:=a.dbMgr.GetDBConnection().Exec("DELETE FROM RelayMessage WHERE id=$1", id)
+	_, err:=a.dbMgr.GetDBConnection().Exec("DELETE FROM RelayEventMessage WHERE id=$1", id)
 	if err!=nil{
 		log.Panicf("Cannot remove a message id, error: %v", err)
 	}

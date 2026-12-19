@@ -142,7 +142,7 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 
 	_,err=tx.Exec(`
 	INSERT INTO RelayEventMessage(Message, EventType)
-	VALUES ($1)
+	VALUES ($1,$2)
 	`,email_notification_command_message, os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_TYPE"))
 	if err!=nil{
 		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
@@ -151,16 +151,7 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 
 	_,err=tx.Exec(`
 	INSERT INTO RelayEventMessage(Message, EventType)
-	VALUES ($1)
-	`,email_notification_command_message, os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_TYPE"))
-	if err!=nil{
-		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
-		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
-	}
-
-	_,err=tx.Exec(`
-	INSERT INTO RelayEventMessage(Message, EventType)
-	VALUES ($1)
+	VALUES ($1,$2)
 	`,customer_account_payload, os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_TYPE"))
 	if err!=nil{
 		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
