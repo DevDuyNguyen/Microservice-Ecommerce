@@ -39,3 +39,22 @@ services:
       context: ./../customer-service-message-relayer/
       dockerfile: customer-service-message-relayer.dockerfile
     env_file: ./customer-service-message-relayer.dev.env
+
+  employee-service-database:
+    image: postgres:14
+    ports:
+      - "5434:5432"
+    restart: always
+    env_file: employee-service-db.dev.env
+    volumes:
+      - "./container-volumes/employee-service-db:/var/lib/postgresql/data"
+      - "./../Employee-Service/SQL/Create-Data.sql:/docker-entrypoint-initdb.d/Create-Data.sql:ro" #create tables, only runs when the data volume is empty
+  employee-service:
+    build:
+      context: ./../Employee-Service/
+      dockerfile: employee-service.dockerfile
+    ports:
+      - "3002:3000"
+    env_file: ./employee-service.dev.env
+    depends_on:
+      - employee-service-database

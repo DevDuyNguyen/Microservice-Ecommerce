@@ -19,4 +19,5 @@ desktop.ini
 
 #container volume
 /Project/container-volumes/customer-service-db/
+/Project/container-volumes/employee-service-db/
 /Project/container-volumes/rabbitmq/
