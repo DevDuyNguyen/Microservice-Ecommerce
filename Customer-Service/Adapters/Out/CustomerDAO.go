@@ -95,14 +95,6 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
 	}
 
-	customer_account_payload,err:= json.Marshal(customer_acc)
-	if err!=nil{
-		dao.logger.PrintError("Cannot convert go struct to text json", map[string]string{
-			"location":"CustomerDAO",
-		})
-		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
-	}
-
 	tx, err := conn.Begin()
 	if err!=nil{
 		dao.logger.PrintError("Cannot begin a transaction", map[string]string{
@@ -113,9 +105,9 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 	defer tx.Rollback()
 
 
-	_,err=tx.Exec(`
+	row:=tx.QueryRow(`
 	INSERT INTO Customer (Name, Email, PhoneNumber, Password, Status, PhysicalAddress)
-	VALUES ($1,$2,$3,$4,$5,$6)
+	VALUES ($1,$2,$3,$4,$5,$6) RETURNING ID
 	`, 
 	customer_acc.Name, 
 	customer_acc.Email, 
@@ -123,8 +115,18 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 	customer_acc.Password, 
 	DomainObjects.UnActivated, 
 	customer_acc.PhysicalAddress)
+	
+	//get customer id
+	err=row.Scan(&customer_acc.ID)
 	if err!=nil{
-		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+	customer_account_payload,err:= json.Marshal(customer_acc)
+	if err!=nil{
+		dao.logger.PrintError("Cannot convert go struct to text json", map[string]string{
+			"location":"CustomerDAO",
+		})
 		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
 	}
 
