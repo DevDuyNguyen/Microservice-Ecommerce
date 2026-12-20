@@ -19,3 +19,6 @@ desktop.ini
 
 #container volume
 /Project/container-volumes/*
+
+#debugger
+*.exe
