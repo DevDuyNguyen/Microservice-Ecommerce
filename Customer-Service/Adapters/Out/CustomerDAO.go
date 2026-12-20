@@ -229,6 +229,17 @@ func (dao *CustomerDAO) GetValidVerificationTokenByAccountEmail(email string) (s
 }
 
 func (dao *CustomerDAO) ActivateCustomerAccountByEmail(email string) error{
+	customer_info, err:=dao.GetCustomerDetailByEmail(email)
+	if err!=nil{
+		if 
+		errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount)||
+		errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return err
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+	}
+
 	conn:=dao.dbMgr.GetDBConnection()
 	if conn==nil{
 		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(), map[string]string{
@@ -281,6 +292,15 @@ func (dao *CustomerDAO) ActivateCustomerAccountByEmail(email string) error{
 		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
 	}
 
+	_,err=tx.Exec(`
+	INSERT INTO RelayEventMessage(Message, EventType)
+	VALUES ($1,$2)
+	`,fmt.Sprintf(`{"id":%d, "state":%s}`, customer_info.ID, DomainObjects.Active), os.Getenv("CUSTOMER_STATUS_UPDATE_EVENT_TYPE"))
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
 	err=tx.Commit()
 	if err!=nil{
 		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
@@ -288,7 +308,6 @@ func (dao *CustomerDAO) ActivateCustomerAccountByEmail(email string) error{
 	}
 
 	return nil
-
 }
 
 func (dao *CustomerDAO) GetCustomerDetailByEmail(email string) (DomainObjects.Customer,error){
@@ -299,9 +318,9 @@ func (dao *CustomerDAO) GetCustomerDetailByEmail(email string) (DomainObjects.Cu
 		})
 	}
 
-	row:= conn.QueryRow("SELECT Name, Email, PhoneNumber, Status, PhysicalAddress FROM Customer WHERE Email=$1", email)
+	row:= conn.QueryRow("SELECT ID, Name, Email, PhoneNumber, Status, PhysicalAddress FROM Customer WHERE Email=$1", email)
 	customer_info:=DomainObjects.Customer{}
-	err:=row.Scan(&customer_info.Name, &customer_info.Email, &customer_info.PhoneNumber, &customer_info.Status, &customer_info.PhysicalAddress)
+	err:=row.Scan(&customer_info.ID, &customer_info.Name, &customer_info.Email, &customer_info.PhoneNumber, &customer_info.Status, &customer_info.PhysicalAddress)
 	if err!=nil{
 		if errors.Is(err, sql.ErrNoRows){
 			return DomainObjects.Customer{}, OutputForts.ErrNoMatchingCustomerAccount
