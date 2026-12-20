@@ -44,3 +44,11 @@ services:
       context: ./../customer-service-message-relayer/
       dockerfile: customer-service-message-relayer.dockerfile
     env_file: ./customer-service-message-relayer.dev.env
+  customer-service-database:
+    image: postgres:14
+    ports:
+      - "5433:5432"
+    restart: always
+    env_file: customer-service-db.dev.env
+    volumes:
+      - "./container-volumes/customer-service-db:/var/lib/postgresql/data"

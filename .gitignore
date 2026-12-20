@@ -18,6 +18,4 @@ desktop.ini
 *.env.*
 
 #container volume
-/Project/container-volumes/customer-service-db/
-/Project/container-volumes/rabbitmq/
-/Project/container-volumes/mailhog/
+/Project/container-volumes/*
