@@ -298,7 +298,7 @@ func (dao *CustomerDAO) ActivateCustomerAccountByEmail(email string) error{
 	_,err=tx.Exec(`
 	INSERT INTO RelayEventMessage(Message, EventType)
 	VALUES ($1,$2)
-	`,fmt.Sprintf(`{"id":%d, "state":%s}`, customer_info.ID, DomainObjects.Active), os.Getenv("CUSTOMER_STATUS_UPDATE_EVENT_TYPE"))
+	`,fmt.Sprintf(`{"id":%d, "state":"%s"}`, customer_info.ID, DomainObjects.Active), os.Getenv("CUSTOMER_STATUS_UPDATE_EVENT_TYPE"))
 	if err!=nil{
 		dao.logger.PrintError(err.Error(), nil)
 		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
