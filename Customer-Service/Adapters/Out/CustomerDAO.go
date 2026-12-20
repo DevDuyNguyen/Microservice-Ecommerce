@@ -122,6 +122,7 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 		dao.logger.PrintError(err.Error(), nil)
 		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
 	}
+	customer_acc.Status=DomainObjects.UnActivated
 	customer_account_payload,err:= json.Marshal(customer_acc)
 	if err!=nil{
 		dao.logger.PrintError("Cannot convert go struct to text json", map[string]string{
