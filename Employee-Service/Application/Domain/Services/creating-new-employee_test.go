@@ -8,6 +8,7 @@ import (
 	"errors"
 	"io"
 	"testing"
+	"strings"
 )
 
 type fakeEmployeeRepo struct {
@@ -93,6 +94,8 @@ func TestCreateEmployee_ValidationErrors(t *testing.T) {
 		"invalid email":   func(e *DomainObjects.Employee) { e.Email = "abc" },
 		"invalid phone":   func(e *DomainObjects.Employee) { e.PhoneNumber = "123" },
 		"missing address": func(e *DomainObjects.Employee) { e.Address = "" },
+		"name too long":  func(e *DomainObjects.Employee) { e.Name = strings.Repeat("a", 101) },
+		"email too long": func(e *DomainObjects.Employee) { e.Email = strings.Repeat("a", 250) + "@example.com" },
 	}
 	for name, mutate := range cases {
 		t.Run(name, func(t *testing.T) {
