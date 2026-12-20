@@ -46,7 +46,7 @@ func NewRabbitMQAdapter(
 	//initialize the rabbitmq
 	noGoRoutine:=1
 	end_signal_chan:=make(chan int)
-	// go adapter.initializeRabbitMQForHandlingRequestForEmailNotification(end_signal_chan)
+	go adapter.initializeRabbitMQForHandlingCustomerAccountUpdateEvents(end_signal_chan)
 	for ; noGoRoutine>0; noGoRoutine=noGoRoutine-1{
 		<-end_signal_chan
 	}
@@ -79,7 +79,7 @@ func connectToRabbitMQ() (*amqp.Connection, error){
 	return nil, errors.New(fmt.Sprintf("Connection fails after %d tries. Error: %s", noConnectionAmtempt,connectionError.Error()))
 }
 
-func (a *RabbitMQAdapter) initializeRabbitMQForHandlingCustomerAccoutUpdateEvents(end_signal_chan chan <-int) (error){
+func (a *RabbitMQAdapter) initializeRabbitMQForHandlingCustomerAccountUpdateEvents(end_signal_chan chan <-int) (error){
 	defer func(){
 		end_signal_chan<-1
 	}()
@@ -205,7 +205,7 @@ func (a *RabbitMQAdapter) HandlingCustomerAccountUpdateEvents(end_signal_channel
 			err:=json.Unmarshal([]byte(msg.Body), &customer)
 			if err!=nil{
 				a.logger.PrintError("Cannot unmarshal customer", nil)
-				msg.Ack(false)
+				msg.Nack(false, true)
 			}
 
 			err=a.forUpdatingCustomerInfoByCustomerServiceEvents.HandleNewCustomerEvent(customer)
@@ -215,9 +215,9 @@ func (a *RabbitMQAdapter) HandlingCustomerAccountUpdateEvents(end_signal_channel
 				} else{
 					log.Panicf("Unknown error: %v", err)
 				}
-				msg.Ack(false)
+				msg.Nack(false, true)
 			}
-			msg.Ack(true)
+			msg.Ack(false)
 		case os.Getenv("CUSTOMER_STATUS_UPDATE_BIND_KEY"):
 			mess:=struct{
 				ID int64 `json:"id"`
@@ -227,7 +227,7 @@ func (a *RabbitMQAdapter) HandlingCustomerAccountUpdateEvents(end_signal_channel
 			err:=json.Unmarshal(msg.Body, &mess)
 			if err!=nil{
 				a.logger.PrintError("Cannot unmarshal customer", nil)
-				msg.Ack(false)
+				msg.Nack(false, true)
 			}
 			
 			if 
@@ -244,9 +244,9 @@ func (a *RabbitMQAdapter) HandlingCustomerAccountUpdateEvents(end_signal_channel
 				} else{
 					log.Panicf("Unknown error: %v", err)
 				}
-				msg.Ack(false)
+				msg.Nack(false, true)
 			}
-			msg.Ack(true)
+			msg.Ack(false)
 		case os.Getenv("CUSTOMER_PASSWORD_UPDATE_BIND_KEY"):
 			mess:=struct{
 				ID int64 `json:"id"`
@@ -257,7 +257,7 @@ func (a *RabbitMQAdapter) HandlingCustomerAccountUpdateEvents(end_signal_channel
 			err:=json.Unmarshal(msg.Body, &mess)
 			if err!=nil{
 				a.logger.PrintError("Cannot unmarshal customer", nil)
-				msg.Ack(false)
+				msg.Nack(false, true)
 			}
 
 			err=a.forUpdatingCustomerInfoByCustomerServiceEvents.HandleCustomerPasswordChange(mess.ID, mess.UpdateTime)
@@ -267,9 +267,9 @@ func (a *RabbitMQAdapter) HandlingCustomerAccountUpdateEvents(end_signal_channel
 				} else{
 					log.Panicf("Unknown error: %v", err)
 				}
-				msg.Ack(false)
+				msg.Nack(false, true)
 			}
-			msg.Ack(true)
+			msg.Ack(false)
 		default:
 			log.Panic("Unknown registered topic: %s", msg.RoutingKey)
 		}

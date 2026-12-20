@@ -9,6 +9,8 @@ import (
 	"log"
 	"os"
 
+	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" driver
+
 	"github.com/joho/godotenv"
 )
 
@@ -23,12 +25,20 @@ func main() {
 	}
 
 	dbMgr, err:=OutputAdapters.NewDatabaseManager()
-	log.Panicf("%v", err)
+	if err!=nil{
+		log.Panicf("%v", err)
+	}
+	err=dbMgr.ConnectToDatabase()
+	if err!=nil{
+		log.Panicf("%v", err)
+	}
 
 	logger,err:= MyLogger.New(os.Stderr, MyLogger.LevelError)
 	
 	forCRUDCustomerAccount, err := OutputAdapters.NewCustomerDAO(dbMgr, logger)
-	log.Panicf("%v", err)
+	if err!=nil{
+		log.Panicf("%v", err)
+	}
 
 	forUpdatingCustomerInfoByCustomerServiceEvents:=Services.NewHandleCustomerUpdateEventService(logger, forCRUDCustomerAccount)
 
