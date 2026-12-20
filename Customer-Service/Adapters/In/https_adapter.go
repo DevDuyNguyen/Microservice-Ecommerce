@@ -7,6 +7,7 @@ import (
 	MyLogger "Customer-Service/helpers/Logger"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -160,7 +161,7 @@ func (a *HTTPSAdapter) checkLogin(w http.ResponseWriter, r *http.Request){
 		}
 	}
 
-	is_matched, err:= a.forCustomerLogin.CheckLogin(login_info.Email, login_info.Password)
+	is_matched, customer_id, err:= a.forCustomerLogin.CheckLogin(login_info.Email, login_info.Password)
 	if err!=nil{
 		if errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount){
 			a.errorJSON(w, err, http.StatusBadRequest)
@@ -178,9 +179,9 @@ func (a *HTTPSAdapter) checkLogin(w http.ResponseWriter, r *http.Request){
 		IsHasError: false,
 	}
 	if is_matched{
-		resp.Data="Matched"
+		resp.Data=fmt.Sprintf(`{"is_matched":"Matched", "customer_id":%d}`, customer_id)
 	} else{
-		resp.Data="Not matched"
+		resp.Data=fmt.Sprintf(`{"is_matched":"Not matched", "customer_id":%d}`, -1)
 	}
 
 	a.writeJSON(w, resp, http.StatusOK)

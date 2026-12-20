@@ -12,6 +12,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"time"
 )
 
@@ -19,7 +20,7 @@ import (
 type jsonResponse struct{
 	IsHasError bool `json:"is_has_error"`
 	Message string `json:"message"`
-	Data string `json:"data,omitempty"`
+	Data map[string]string `json:"data,omitempty"`
 }
 
 // implement interface ForCheckingCustomerLogin (output port For Checking Customer Login)
@@ -27,6 +28,7 @@ type CustomerServiceAdapter struct {
 	circuitBreaker CircuitBreakerI
 	logger MyLogger.LoggerI
 }
+var _ OutputPorts.ForCheckingCustomerLogin= (*CustomerServiceAdapter)(nil)
 
 func NewCustomerServiceAdapter(circuitBreaker CircuitBreakerI, logger MyLogger.LoggerI) (*CustomerServiceAdapter){
 	if circuitBreaker==nil{
@@ -42,7 +44,7 @@ func NewCustomerServiceAdapter(circuitBreaker CircuitBreakerI, logger MyLogger.L
 	}
 }
 
-func (a *CustomerServiceAdapter) IsCustomerLoginInformationValid(email string, password string) (bool, error){
+func (a *CustomerServiceAdapter) IsCustomerLoginInformationValid(email string, password string) (bool, int64, error){
 	check_customer_login_endpoint:=os.Getenv("CHECK_CUSTOMER_LOGIN_ENDPOINT")
 	login_info:=fmt.Sprintf(`{
 	"email":"%s",
@@ -80,7 +82,7 @@ func (a *CustomerServiceAdapter) IsCustomerLoginInformationValid(email string, p
 			return false, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
 		}
 
-		if resp.StatusCode != http.StatusOK && !customer_service_resp.IsHasError{
+		if resp.StatusCode != http.StatusOK && customer_service_resp.IsHasError{
 			if customer_service_resp.Message=="No customer account matching"{
 				return false, OutputPorts.ErrNoMatchingCustomerAccount
 			} else if resp.StatusCode==http.StatusBadRequest{
@@ -92,14 +94,10 @@ func (a *CustomerServiceAdapter) IsCustomerLoginInformationValid(email string, p
 			}
 		}
 
-		if customer_service_resp.Data=="Matched"{
-			return true, nil
-		} else{
-			return false, nil
-		}		
+		return customer_service_resp, nil	
 	}
 
-	res, err:=a.circuitBreaker.Call(protected_call)
+	tmp, err:=a.circuitBreaker.Call(protected_call)
 	if err!=nil{
 		if 
 		errors.Is(err, OutputPorts.ErrRequestTimeOut)||
@@ -107,11 +105,23 @@ func (a *CustomerServiceAdapter) IsCustomerLoginInformationValid(email string, p
 		errors.Is(err, OutputPorts.ErrSomethingWentWrongInOutputPortExecution)||
 		errors.Is(err, OutputPorts.ErrNoMatchingCustomerAccount)||
 		errors.Is(err, OutputPorts.ErrAccountStateIsNotActive){
-			return false, err
+			return false, -1, err
 		} else{
 			log.Panicf("Unknown error: %v", err)
 		}
 	}
 
-	return res.(bool), nil
+	res:=tmp.(jsonResponse)
+	customer_id, err:=strconv.Atoi(res.Data["customer_id"])
+	if err!=nil{
+		a.logger.PrintError(err.Error(), nil)
+		return false, -1, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	if res.Data["is_matched"]=="Matched"{
+		return true, int64(customer_id), nil
+	} else{
+		return false, -1, nil
+	}	
+
 }

@@ -14,6 +14,8 @@ type CustomerLoginService struct {
 	forCRUDCustomerAccount OutputForts.ForCRUDCustomerAccount
 }
 
+var _ InputForts.ForCustomerLogin = (*CustomerLoginService)(nil)
+
 func NewCustomerLoginService(
 	logger MyLogger.LoggerI,
 	forHasingAndComparingPassword OutputForts.ForHasingAndComparingPassword,
@@ -36,26 +38,26 @@ func NewCustomerLoginService(
 	}
 }
 
-func (s *CustomerLoginService) CheckLogin(email string, password string) (bool, error){
+func (s *CustomerLoginService) CheckLogin(email string, password string) (bool, int64, error){
 	is_active,err:=s.forCRUDCustomerAccount.IsCustomerActive(email)
 	if err!=nil{
 		if errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount){
-			return false, err
+			return false, -1, err
 		} else if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
-			return false, InputForts.ErrSomethingWentWrongInInPutPortExecution
+			return false, -1, InputForts.ErrSomethingWentWrongInInPutPortExecution
 		}
 	}
 
 	if !is_active{
-		return false, InputForts.ErrAccountStateIsNotActive
+		return false, -1, InputForts.ErrAccountStateIsNotActive
 	}
 
 	hashed_password,err:= s.forCRUDCustomerAccount.GetCustomerPasswordByEmail(email)
 	if err!=nil{
 		if errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount){
-			return false, err
+			return false, -1, err
 		} else if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
-			return false, InputForts.ErrSomethingWentWrongInInPutPortExecution
+			return false, -1, InputForts.ErrSomethingWentWrongInInPutPortExecution
 		} else{
 			log.Panicf("Unknown error: %v", err)
 		}
@@ -64,8 +66,14 @@ func (s *CustomerLoginService) CheckLogin(email string, password string) (bool, 
 	is_matched, err:=s.forHasingAndComparingPassword.Compare(hashed_password, password)
 	if err!=nil{
 		s.logger.PrintError(err.Error(), map[string]string{"location":"CustomerLoginService.CheckLogin()"})
-		return false, InputForts.ErrSomethingWentWrongInInPutPortExecution
+		return false, -1, InputForts.ErrSomethingWentWrongInInPutPortExecution
 	}
 	
-	return is_matched, nil
+	customer_detail, err:=s.forCRUDCustomerAccount.GetCustomerDetailByEmail(email)
+	if err!=nil{
+		s.logger.PrintError(err.Error(), map[string]string{"location":"CustomerLoginService.CheckLogin()"})
+		return false, -1, InputForts.ErrSomethingWentWrongInInPutPortExecution
+	}
+
+	return is_matched, customer_detail.ID, nil
 }
