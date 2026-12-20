@@ -12,8 +12,10 @@ var ErrCircuitBreakerOpen = errors.New("circuit breaker is opened, wait for rese
 type CircuitBreakerState int
 
 type CircuitBreakerI interface {
-	Call(protect_call ProtectedCall) error
+	Call(protect_call ProtectedCall) (interface{}, error)
 }	
+
+var _ CircuitBreakerI = (*CircuitBreaker)(nil)
 
 const(
 	Closed CircuitBreakerState = iota
@@ -32,7 +34,9 @@ type CircuitBreaker struct {
 	mu sync.RWMutex
 }
 
-func (cb *CircuitBreaker) Call(protect_call ProtectedCall) (interface{}, error)) {
+type ProtectedCall func(ctx context.Context) (interface{}, error)
+
+func (cb *CircuitBreaker) Call(protect_call ProtectedCall) (interface{}, error) {
 		// 1. Ask the circuit breaker if this call may go through
 	is_trial, err := cb.beforeCall()
 	if err != nil {
@@ -42,7 +46,7 @@ func (cb *CircuitBreaker) Call(protect_call ProtectedCall) (interface{}, error))
 	// 2. Make the real call, without holding the lock, limited by invocation_timeout
 	ctx, cancel := context.WithTimeout(context.Background(), cb.invocation_timeout)
 	defer cancel()
-	result, err := protected_call(ctx)
+	result, err := protect_call(ctx)
 
 	// 3. Report the result so the circuit breaker can update its state
 	cb.afterCall(is_trial, err != nil)
@@ -98,15 +102,21 @@ func (cb *CircuitBreaker) afterCall(is_trial bool, failed bool) {
 		}else{
 			cb.Close()	
 		}
+		return
+	}
+
+	if cb.state != Closed {
+		return
 	}
 
 	if failed {
 		cb.failure_count++
 		if cb.failure_count >= cb.failure_threshold {
 			cb.Open()
-		}else{
-			cb.Close()
-		}	
+		}
+	} else {
+		cb.Close()
+		return
 	}
 }
 
