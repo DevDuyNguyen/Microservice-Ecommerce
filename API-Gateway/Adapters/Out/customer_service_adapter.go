@@ -112,7 +112,7 @@ func (a *CustomerServiceAdapter) IsCustomerLoginInformationValid(email string, p
 
 	res:=tmp.(jsonResponse)
 	data:=res.Data.(map[string]any)
-	customer_id:=data["customer_id"].(int64)
+	customer_id:=int64(data["customer_id"].(float64))
 	if data["is_matched"].(bool){
 		return true, int64(customer_id), nil
 	} else{

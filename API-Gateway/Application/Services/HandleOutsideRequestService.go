@@ -55,7 +55,6 @@ func (s *HandleOutsideRequestService) CustomerLogin(email string, password strin
 		}
 	}
 
-
 	if !is_login_valid{
 		return "", InputPorts.ErrIncorrectLogin
 	}
@@ -66,4 +65,19 @@ func (s *HandleOutsideRequestService) CustomerLogin(email string, password strin
 	})
 	
 	return signed_jwt, nil
+}
+
+func (s *HandleOutsideRequestService) CheckJWTLoginToken(signed_jwt string) (OutputPorts.Identity, error){
+	identity,err:=s.forIssueingAndVerifyingJWT.Verify(signed_jwt)
+	if err!=nil{
+		if errors.Is(err, OutputPorts.ErrInvalidJWTLoginToken){
+			return OutputPorts.Identity{}, err
+		} else if errors.Is(err, OutputPorts.ErrSomethingWentWrongInOutputPortExecution){
+			return OutputPorts.Identity{}, InputPorts.ErrSomethingWentWrongInInPutPortExecution
+		} else{
+			log.Panicf("Unknow error: %v", err)
+		}
+	}
+
+	return identity, nil
 }

@@ -144,16 +144,16 @@ func (a *HTTPSAdapter) activateCustomerAccount(w http.ResponseWriter, r *http.Re
 	a.writeJSON(w, res, http.StatusOK)
 }
 
-type checkLoginData struct{
-	is_matched bool `json:"is_matched"`
-	customer_id int64 `json:"customer_id"`
+type CheckLoginData struct{
+	IsMatched bool `json:"is_matched"`
+	CustomerID int64 `json:"customer_id"`
 }
-type loginInfo struct{
+type LoginInfo struct{
 	Email string `json:"email"`
 	Password string `json:"password"`
 }
 func (a *HTTPSAdapter) checkLogin(w http.ResponseWriter, r *http.Request){
-	login_info:=loginInfo{}
+	login_info:=LoginInfo{}
 
 	err:=a.readJSON(w, r, &login_info)
 	if err!=nil{
@@ -183,14 +183,14 @@ func (a *HTTPSAdapter) checkLogin(w http.ResponseWriter, r *http.Request){
 		IsHasError: false,
 	}
 	if is_matched{
-		resp.Data=checkLoginData{
-			is_matched:true, 
-			customer_id: customer_id,
+		resp.Data=CheckLoginData{
+			IsMatched:true, 
+			CustomerID: customer_id,
 		}
 	} else{
-		resp.Data=checkLoginData{
-			is_matched:false, 
-			customer_id: -1,
+		resp.Data=CheckLoginData{
+			IsMatched:false, 
+			CustomerID: -1,
 		}
 	}
 

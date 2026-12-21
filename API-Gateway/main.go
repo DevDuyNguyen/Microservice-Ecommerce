@@ -81,8 +81,10 @@ func main() {
 	}
 	jwt_ttl:=time.Duration(jwt_ttl_raw)*time.Hour
 
-	forIssueingAndVerifyingJWT, err:= OutputAdapters.NewJWTIssuerAndVerifier([]byte(os.Getenv("JWT_SECRET")), jwt_ttl)
-	log.Panicf("%v", err)
+	forIssueingAndVerifyingJWT, err:= OutputAdapters.NewJWTIssuerAndVerifier([]byte(os.Getenv("JWT_SECRET")), jwt_ttl, logger)
+	if err!=nil{
+		log.Panicf("%v", err)
+	}
 
 	forHandlingOutsideRequest:=Services.NewHandleOutsideRequestService(
 		logger,
@@ -106,6 +108,6 @@ func main() {
 	err=server.ListenAndServe()
 	if err!=nil{
 		log.Panic(err)
-	}	
+	}
 
 }

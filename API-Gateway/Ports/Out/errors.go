@@ -7,3 +7,4 @@ var ErrCircuitBreakerIsOpened = errors.New("Circuit breaker is opened, wait for 
 var ErrSomethingWentWrongInOutputPortExecution= errors.New("Something went wrong in the output port execution")
 var ErrNoMatchingCustomerAccount = errors.New("No customer account matching")
 var ErrAccountStateIsNotActive = errors.New("Cusomter account is not active")
+var ErrInvalidJWTLoginToken= errors.New("The jwt login token is invalid")

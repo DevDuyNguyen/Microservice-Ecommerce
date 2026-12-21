@@ -2,6 +2,7 @@ package InputAdapters
 
 import (
 	InputPorts "API-Gateway/Ports/In"
+	OutputPorts "API-Gateway/Ports/Out"
 	MyLogger "API-Gateway/helpers/Logger"
 	"errors"
 	"log"
@@ -56,6 +57,7 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 	r.Use(middleware.Heartbeat("/ping"))
 
 	r.Post("/customer-login", a.CustomerLogin)
+	r.Get("/test-jwt", a.TestJWT)
 
 	return r
 }
@@ -87,6 +89,7 @@ func (a *HTTPSAdapter) CustomerLogin(w http.ResponseWriter, r *http.Request){
 		} else{
 			log.Panic("Unknow error: %v", err)
 		}
+		return
 	}
 
 	resp:=jsonResponse{
@@ -108,7 +111,7 @@ func (a *HTTPSAdapter) CustomerLogin(w http.ResponseWriter, r *http.Request){
 	}
 
 	http.SetCookie(w, &http.Cookie{
-		Name:     "jwt_token",
+		Name:     os.Getenv("JWT_TOKEN_NAME"),
         Value:    signed_jwt,
         Path:     "/",
         MaxAge:   cookie_ttl,  // relative expiry, in seconds
@@ -118,4 +121,34 @@ func (a *HTTPSAdapter) CustomerLogin(w http.ResponseWriter, r *http.Request){
 	})
 
 	a.writeJSON(w, resp, http.StatusOK)
+}
+
+func (a *HTTPSAdapter) ExtractJWTCookie(w http.ResponseWriter, r *http.Request) (*http.Cookie){
+	c,err:=r.Cookie(os.Getenv("JWT_TOKEN_NAME"))
+	if err != nil {
+		if errors.Is(err, http.ErrNoCookie) {
+			a.errorJSON(w, errors.New("You are not logged in"), http.StatusUnauthorized)
+		} else{
+			log.Panicf("Unknow error: %v", err)
+		}
+		return nil
+	}
+	return c
+}
+
+func (a *HTTPSAdapter) TestJWT(w http.ResponseWriter, r *http.Request){
+	cookie:=a.ExtractJWTCookie(w,r)
+	identity,err:=a.forHandlingOutsideRequest.CheckJWTLoginToken((*cookie).Value)
+	if err!=nil{
+		if errors.Is(err, InputPorts.ErrSomethingWentWrongInInPutPortExecution){
+			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		} else if errors.Is(err, OutputPorts.ErrInvalidJWTLoginToken){
+			a.errorJSON(w, errors.New("Invalid login cookie"), http.StatusUnauthorized)
+		} else{
+			log.Panicf("Unknow error: %v", err)
+		}
+		return
+	}
+
+	a.writeJSON(w, identity, http.StatusOK)
 }

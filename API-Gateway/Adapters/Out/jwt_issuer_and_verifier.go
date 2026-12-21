@@ -2,6 +2,8 @@ package OutputAdapters
 
 import (
 	OutputPorts "API-Gateway/Ports/Out"
+	MyLogger "API-Gateway/helpers/Logger"
+	"errors"
 	"fmt"
 	"log"
 	"time"
@@ -19,18 +21,22 @@ type jwtClaims struct {
 type JWTIssuerAndVerifier struct {
 	secret []byte
     ttl    time.Duration
+    logger MyLogger.LoggerI
 }
 
 var _ OutputPorts.ForIssueingAndVerifyingJWT= (*JWTIssuerAndVerifier)(nil)
 
-func NewJWTIssuerAndVerifier(secret []byte, ttl time.Duration) (*JWTIssuerAndVerifier, error) {
+func NewJWTIssuerAndVerifier(secret []byte, ttl time.Duration, logger MyLogger.LoggerI) (*JWTIssuerAndVerifier, error) {
     if len(secret) < 32 {
-        log.Panicf("jwt secret must be at least 32 bytes")
+        log.Panic("jwt secret must be at least 32 bytes")
     }
     if ttl <= 0 {
-        log.Panicf("jwt ttl must be greater than 0")
+        log.Panic("jwt ttl must be greater than 0")
     }
-    return &JWTIssuerAndVerifier{secret: secret, ttl: ttl}, nil
+    if logger==nil{
+        log.Panic("Logger is not provided")
+    }
+    return &JWTIssuerAndVerifier{secret: secret, ttl: ttl, logger: logger}, nil
 }
 
 func (s *JWTIssuerAndVerifier) Issue(id OutputPorts.Identity) (string, error) {
@@ -55,7 +61,15 @@ func (s *JWTIssuerAndVerifier) Verify(token string) (OutputPorts.Identity, error
         jwt.WithExpirationRequired(),
     )
     if err != nil {
-        return OutputPorts.Identity{}, err
+        if 
+        errors.Is(err, jwt.ErrTokenSignatureInvalid)||
+        errors.Is(err, jwt.ErrTokenInvalidClaims){
+            return OutputPorts.Identity{}, OutputPorts.ErrInvalidJWTLoginToken
+        } else{
+            s.logger.PrintError(err.Error(), nil)
+            return OutputPorts.Identity{}, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
+        }
+
     }
     return OutputPorts.Identity{CustomerID: claims.CustomerID, Role: OutputPorts.Roles(claims.Role)}, nil
 }
