@@ -1,11 +1,11 @@
 package InputAdapters
 
 import (
-	OutputAdapters "Customer-Service/Adapters/Out"
 	DomainObjects "Customer-Service/Application/Domain/Domain-Objects"
-	"Customer-Service/Application/Domain/Services"
 	InputForts "Customer-Service/Application/Ports/In"
+	OutputForts "Customer-Service/Application/Ports/Out"
 	MyLogger "Customer-Service/helpers/Logger"
+	"encoding/json"
 	"errors"
 	"log"
 	"net/http"
@@ -56,6 +56,7 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 	r.Use(middleware.Heartbeat("/ping"))
 
 	r.Post("/customer-account",a.createCustomerAccount)
+	r.Post("/customer-account-activation/{email}/{token}", a.activateCustomerAccount)
 
 	return r
 }
@@ -82,15 +83,55 @@ func (a *HTTPSAdapter) createCustomerAccount(w http.ResponseWriter, r *http.Requ
 		if err1!=nil{
 			log.Panicf("Unknown error: %v", err1)
 		}
-	} else if errors.As(err, new(*Services.ServiceNotAvailableError)){
+	} else if errors.As(err, new(*InputForts.ServiceNotAvailableError)){
 		a.errorJSON(w, errors.New("This service is currently unavailable, please try again later"), http.StatusInternalServerError)
-	} else if errors.Is(err, OutputAdapters.ErrSomethingWentWrong){
+	} else if errors.Is(err, InputForts.ErrSomethingWentWrongInInPutPortExecution){
 		a.errorJSON(w, err, http.StatusInternalServerError)
-	} else if errors.As(err, new(*Services.ValidationError)){
+	} else if errors.As(err, new(*InputForts.ValidationError)){
 		a.errorJSON(w, err, http.StatusBadRequest)
 	} else{
-		a.logger.PrintError(err.Error(), map[string]string{"location":"HTTPSAdapter.createCustomerAccount()"})	
+		log.Panicf("Unknown error: %v", err)
 	}
 }
 
+func (a *HTTPSAdapter) activateCustomerAccount(w http.ResponseWriter, r *http.Request){
+	customer_email:=chi.URLParam(r, "email")
+	verification_token:=chi.URLParam(r,"token")
+
+	customer_info, err:=a.forCreatingNewCustomerAccount.CustomerAccountActivation(customer_email, verification_token)
+	if err!=nil{
+		if errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err,OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			a.errorJSON(w, errors.New("Something went wrong"), http.StatusInternalServerError)
+		} else if errors.Is(err, InputForts.ErrAccountStateIsNotUnActivated){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, OutputForts.ErrAccountDoesNotHaveVerificationToken){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, OutputForts.ErrVerificationTokenExpired){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, InputForts.ErrVerificationTokenDoesNotMatch){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+		return
+	}
+
+	customer_info_text, err:=json.Marshal(customer_info)
+	if err!=nil{
+		a.logger.PrintError(err.Error(), map[string]string{"location":"HTTPSAdapter.activateCustomerAccount()"})
+		a.errorJSON(w, errors.New("Something went wrong"), http.StatusInternalServerError)
+		return
+	}
+
+	res:=jsonResponse{
+		IsHasError: false,
+		Message: "Customer account is successfully activated",
+		Data: string(customer_info_text),
+	}
+	a.writeJSON(w, res, http.StatusOK)
+}
 
