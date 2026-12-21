@@ -55,6 +55,7 @@ services:
       dockerfile: employee-service.dockerfile
     ports:
       - "3002:3000"
+      - "50051:50051" #gRPC
     env_file: ./employee-service.dev.env
     depends_on:
       - employee-service-database
