@@ -46,7 +46,7 @@ func (a *GRPCAdapter) RecoveryInterceptor(ctx context.Context, req any, info *gr
 	return handler(ctx, req)
 }
 
-func (a *GRPCAdapter) CreateEmployee(ctx context.Context,req *pb.CreateEmployeeRequest)(*pb.CreateEmployeeReponse,error){
+func (a *GRPCAdapter) CreateEmployee(ctx context.Context,req *pb.CreateEmployeeRequest)(*pb.CreateEmployeeResponse,error){
 	employee := DomainObjects.Employee{
 		Name:        req.GetName(),
 		ImageURL:    req.GetImageUrl(),
