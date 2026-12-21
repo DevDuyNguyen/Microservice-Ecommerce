@@ -7,7 +7,6 @@ import (
 	MyLogger "Customer-Service/helpers/Logger"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"log"
 	"net/http"
 	"os"
@@ -28,7 +27,7 @@ type HTTPSAdapter struct {
 type jsonResponse struct{
 	IsHasError bool `json:"is_has_error"`
 	Message string `json:"message"`
-	Data string `json:"data,omitempty"`
+	Data any `json:"data,omitempty"`
 }
 
 func NewHTTPSAdapter(
@@ -145,11 +144,16 @@ func (a *HTTPSAdapter) activateCustomerAccount(w http.ResponseWriter, r *http.Re
 	a.writeJSON(w, res, http.StatusOK)
 }
 
+type checkLoginData struct{
+	is_matched bool `json:"is_matched"`
+	customer_id int64 `json:"customer_id"`
+}
+type loginInfo struct{
+	Email string `json:"email"`
+	Password string `json:"password"`
+}
 func (a *HTTPSAdapter) checkLogin(w http.ResponseWriter, r *http.Request){
-	login_info:=struct{
-		Email string `json:"email"`
-		Password string `json:"password"`
-	}{}
+	login_info:=loginInfo{}
 
 	err:=a.readJSON(w, r, &login_info)
 	if err!=nil{
@@ -179,9 +183,15 @@ func (a *HTTPSAdapter) checkLogin(w http.ResponseWriter, r *http.Request){
 		IsHasError: false,
 	}
 	if is_matched{
-		resp.Data=fmt.Sprintf(`{"is_matched":"Matched", "customer_id":%d}`, customer_id)
+		resp.Data=checkLoginData{
+			is_matched:true, 
+			customer_id: customer_id,
+		}
 	} else{
-		resp.Data=fmt.Sprintf(`{"is_matched":"Not matched", "customer_id":%d}`, -1)
+		resp.Data=checkLoginData{
+			is_matched:false, 
+			customer_id: -1,
+		}
 	}
 
 	a.writeJSON(w, resp, http.StatusOK)

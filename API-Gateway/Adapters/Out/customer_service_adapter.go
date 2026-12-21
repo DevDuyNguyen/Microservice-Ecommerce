@@ -12,7 +12,6 @@ import (
 	"log"
 	"net/http"
 	"os"
-	"strconv"
 	"time"
 )
 
@@ -20,7 +19,7 @@ import (
 type jsonResponse struct{
 	IsHasError bool `json:"is_has_error"`
 	Message string `json:"message"`
-	Data map[string]string `json:"data,omitempty"`
+	Data any `json:"data,omitempty"`
 }
 
 // implement interface ForCheckingCustomerLogin (output port For Checking Customer Login)
@@ -112,13 +111,9 @@ func (a *CustomerServiceAdapter) IsCustomerLoginInformationValid(email string, p
 	}
 
 	res:=tmp.(jsonResponse)
-	customer_id, err:=strconv.Atoi(res.Data["customer_id"])
-	if err!=nil{
-		a.logger.PrintError(err.Error(), nil)
-		return false, -1, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
-	}
-
-	if res.Data["is_matched"]=="Matched"{
+	data:=res.Data.(map[string]any)
+	customer_id:=data["customer_id"].(int64)
+	if data["is_matched"].(bool){
 		return true, int64(customer_id), nil
 	} else{
 		return false, -1, nil

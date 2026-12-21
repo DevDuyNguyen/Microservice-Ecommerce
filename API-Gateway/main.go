@@ -7,8 +7,10 @@ import (
 	MyLogger "API-Gateway/helpers/Logger"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"strconv"
+	"time"
 
 	_ "github.com/jackc/pgx/v5/stdlib" // registers the "pgx" driver
 
@@ -72,17 +74,38 @@ func main() {
 	}
 
 	forCheckingCustomerLogin:= OutputAdapters.NewCustomerServiceAdapter(circuit_breaker, logger)
-	is_login, err:=forCheckingCustomerLogin.IsCustomerLoginInformationValid("Duy1@gmail.com", "11123")
+
+	jwt_ttl_raw,err:=strconv.Atoi(os.Getenv("JWT_TTL"))
 	if err!=nil{
 		log.Panicf("%v", err)
 	}
-	fmt.Printf("is_login:%t", is_login)
+	jwt_ttl:=time.Duration(jwt_ttl_raw)*time.Hour
 
-	for i:=1; i>0; i-=1{
-		<-end_signal_channel
+	forIssueingAndVerifyingJWT, err:= OutputAdapters.NewJWTIssuerAndVerifier([]byte(os.Getenv("JWT_SECRET")), jwt_ttl)
+	log.Panicf("%v", err)
+
+	forHandlingOutsideRequest:=Services.NewHandleOutsideRequestService(
+		logger,
+		forCheckingCustomerLogin,
+		forIssueingAndVerifyingJWT,
+	)
+
+	https_adapter:=InputAdapters.NewNewHTTPSAdapter(
+		logger,
+		forHandlingOutsideRequest,
+	)
+
+	port:=os.Getenv("PORT")
+
+	server := &http.Server{
+		Addr: fmt.Sprintf("0.0.0.0:%s",port),
+		Handler: https_adapter.Routes(),
 	}
-	err=rabbitmq_adapter.CloseRabbitMQConnection()
+
+	fmt.Printf("Server starts on port %s", port)
+	err=server.ListenAndServe()
 	if err!=nil{
-		log.Fatal(err)
-	}
+		log.Panic(err)
+	}	
+
 }
