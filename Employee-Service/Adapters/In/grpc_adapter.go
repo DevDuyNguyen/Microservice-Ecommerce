@@ -23,7 +23,7 @@ type GRPCAdapter struct{
 	logger MyLogger.LoggerI	
 }
 
-func NewGPRCAdapter(forCreatingNewEmployee InputForts.ForCreatingNewEmployee,logger MyLogger.LoggerI)(*GRPCAdapter,error){
+func NewGRPCAdapter(forCreatingNewEmployee InputForts.ForCreatingNewEmployee,logger MyLogger.LoggerI)(*GRPCAdapter,error){
 	if(forCreatingNewEmployee == nil){
 		log.Panic("ForCreatingNewEmployee is not provided")
 	}

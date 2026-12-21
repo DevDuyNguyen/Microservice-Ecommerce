@@ -71,8 +71,14 @@ func (s *CreatingEmployeeService) newEmployeeValidation(ctx context.Context, emp
 
 	if utf8.RuneCountInString(employee.Name) > 100 {
 		return &ValidationError{Field: "Name", Mess: "Employee name cannot exceed 100 characters."}
-	}
 
+	}
+	
+	
+	if utf8.RuneCountInString(employee.Email) > 255 {
+		return &ValidationError{Field: "Email", Mess: "Employee email cannot exceed 255 characters."}
+	}
+	
 	if !isValidEmail(employee.Email) {
 		return &ValidationError{Field: "Email", Mess: "Employee email is not valid"}
 	}
