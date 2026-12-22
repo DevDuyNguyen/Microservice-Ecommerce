@@ -1,12 +1,11 @@
 package OutputPorts
 
-type CommandMessage struct {
-	ID      int
-	Message string
-	// PublisherExchangeName string
-	// MessagingRoutingKey   string
+type EventMessage struct {
+	ID        int
+	Message   string
+	EventType string
 }
 
 type ForPublisingCommandMessage interface {
-	PublishCommandForCustomerAccountEmailVerification(command CommandMessage) (bool, error)
+	PublishMessage(message EventMessage) (bool, error)
 }

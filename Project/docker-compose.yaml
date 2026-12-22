@@ -44,7 +44,14 @@ services:
       context: ./../customer-service-message-relayer/
       dockerfile: customer-service-message-relayer.dockerfile
     env_file: ./customer-service-message-relayer.dev.env
-
+  api-gateway-database:
+    image: postgres:14
+    ports:
+      - "5434:5432"
+    restart: always
+    env_file: api-gateway-db.dev.env
+    volumes:
+      - "./container-volumes/api-gateway-db:/var/lib/postgresql/data"
   employee-service-database:
     image: postgres:14
     ports:

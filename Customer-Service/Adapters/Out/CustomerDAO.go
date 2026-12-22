@@ -21,6 +21,11 @@ type Email struct {
 	Body    string `json:"body"`
 }
 
+// type RelayEventMessage struct{
+// 	Message string
+// 	EventType string
+// }
+
 //implement interface ForCRUDCustomerAccount (output port For CRUD cusomer account)
 type CustomerDAO struct {
 	dbMgr *DatabaseManager
@@ -100,9 +105,9 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 	defer tx.Rollback()
 
 
-	_,err=tx.Exec(`
+	row:=tx.QueryRow(`
 	INSERT INTO Customer (Name, Email, PhoneNumber, Password, Status, PhysicalAddress)
-	VALUES ($1,$2,$3,$4,$5,$6)
+	VALUES ($1,$2,$3,$4,$5,$6) RETURNING ID
 	`, 
 	customer_acc.Name, 
 	customer_acc.Email, 
@@ -110,8 +115,19 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 	customer_acc.Password, 
 	DomainObjects.UnActivated, 
 	customer_acc.PhysicalAddress)
+	
+	//get customer id
+	err=row.Scan(&customer_acc.ID)
 	if err!=nil{
-		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+	customer_acc.Status=DomainObjects.UnActivated
+	customer_account_payload,err:= json.Marshal(customer_acc)
+	if err!=nil{
+		dao.logger.PrintError("Cannot convert go struct to text json", map[string]string{
+			"location":"CustomerDAO",
+		})
 		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
 	}
 
@@ -128,9 +144,18 @@ func (dao *CustomerDAO) CreateNewUnactivatedCustomerAccount(customer_acc DomainO
 	}
 
 	_,err=tx.Exec(`
-	INSERT INTO RelayMessage(Message)
-	VALUES ($1)
-	`,email_notification_command_message)
+	INSERT INTO RelayEventMessage(Message, EventType)
+	VALUES ($1,$2)
+	`,email_notification_command_message, os.Getenv("VERIFICATION_EMAIL_NOTIFICATION_COMMAND_TYPE"))
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	_,err=tx.Exec(`
+	INSERT INTO RelayEventMessage(Message, EventType)
+	VALUES ($1,$2)
+	`,customer_account_payload, os.Getenv("CREATE_NEW_CUSTOMER_ACCOUNT_EVENT_TYPE"))
 	if err!=nil{
 		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
 		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
@@ -207,6 +232,17 @@ func (dao *CustomerDAO) GetValidVerificationTokenByAccountEmail(email string) (s
 }
 
 func (dao *CustomerDAO) ActivateCustomerAccountByEmail(email string) error{
+	customer_info, err:=dao.GetCustomerDetailByEmail(email)
+	if err!=nil{
+		if 
+		errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount)||
+		errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return err
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+	}
+
 	conn:=dao.dbMgr.GetDBConnection()
 	if conn==nil{
 		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(), map[string]string{
@@ -259,6 +295,15 @@ func (dao *CustomerDAO) ActivateCustomerAccountByEmail(email string) error{
 		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
 	}
 
+	_,err=tx.Exec(`
+	INSERT INTO RelayEventMessage(Message, EventType)
+	VALUES ($1,$2)
+	`,fmt.Sprintf(`{"id":%d, "state":"%s"}`, customer_info.ID, DomainObjects.Active), os.Getenv("CUSTOMER_STATUS_UPDATE_EVENT_TYPE"))
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
 	err=tx.Commit()
 	if err!=nil{
 		dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsThereAnyExistingCustomerAccountWithEmail()"})
@@ -266,7 +311,6 @@ func (dao *CustomerDAO) ActivateCustomerAccountByEmail(email string) error{
 	}
 
 	return nil
-
 }
 
 func (dao *CustomerDAO) GetCustomerDetailByEmail(email string) (DomainObjects.Customer,error){
@@ -277,9 +321,9 @@ func (dao *CustomerDAO) GetCustomerDetailByEmail(email string) (DomainObjects.Cu
 		})
 	}
 
-	row:= conn.QueryRow("SELECT Name, Email, PhoneNumber, Status, PhysicalAddress FROM Customer WHERE Email=$1", email)
+	row:= conn.QueryRow("SELECT ID, Name, Email, PhoneNumber, Status, PhysicalAddress FROM Customer WHERE Email=$1", email)
 	customer_info:=DomainObjects.Customer{}
-	err:=row.Scan(&customer_info.Name, &customer_info.Email, &customer_info.PhoneNumber, &customer_info.Status, &customer_info.PhysicalAddress)
+	err:=row.Scan(&customer_info.ID, &customer_info.Name, &customer_info.Email, &customer_info.PhoneNumber, &customer_info.Status, &customer_info.PhysicalAddress)
 	if err!=nil{
 		if errors.Is(err, sql.ErrNoRows){
 			return DomainObjects.Customer{}, OutputForts.ErrNoMatchingCustomerAccount
@@ -290,4 +334,55 @@ func (dao *CustomerDAO) GetCustomerDetailByEmail(email string) (DomainObjects.Cu
 	}
 
 	return customer_info, nil
+}
+
+func (dao *CustomerDAO) GetCustomerPasswordByEmail(email string) (string, error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(), map[string]string{
+			"location":"CustomerDAO.GetCustomerPasswordByEmail()",
+		})
+	}
+
+	row:= conn.QueryRow("SELECT Password FROM Customer WHERE Email=$1", email)
+	var hashed_password string
+	err:=row.Scan(&hashed_password)
+	if err!=nil{
+		if errors.Is(err, sql.ErrNoRows){
+			return "", OutputForts.ErrNoMatchingCustomerAccount
+		} else{
+			dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.GetCustomerDetailByEmail()"})
+			return "", OutputForts.ErrSomethingWentWrongInOutputPortExecution
+		}
+	}
+
+	return hashed_password, nil
+}
+
+func (dao *CustomerDAO) IsCustomerActive(email string) (bool, error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(), map[string]string{
+			"location":"CustomerDAO.IsCustomerActive()",
+		})
+	}
+
+	
+	row:= conn.QueryRow(`
+	SELECT Status FROM Customer WHERE Email=$1
+	`, email)
+
+	var status string
+
+	err:=row.Scan(&status)
+	if err!=nil{
+		if errors.Is(err, sql.ErrNoRows){
+			return false, OutputForts.ErrNoMatchingCustomerAccount
+		} else{
+			dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.IsCustomerActive()"})
+			return false, OutputForts.ErrSomethingWentWrongInOutputPortExecution
+		}
+	} else{
+		return status==string(DomainObjects.Active), nil
+	}
 }

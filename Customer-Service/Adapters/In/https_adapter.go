@@ -20,26 +20,34 @@ import (
 type HTTPSAdapter struct {
 	forCreatingNewCustomerAccount InputForts.ForCreatingNewCustomerAccount
 	logger MyLogger.LoggerI
+	forCustomerLogin InputForts.ForCustomerLogin
 }
 
 // All responses back to the client must be json and must follow this format
 type jsonResponse struct{
 	IsHasError bool `json:"is_has_error"`
 	Message string `json:"message"`
-	Data string `json:"data,omitempty"`
+	Data any `json:"data,omitempty"`
 }
 
-func NewHTTPSAdapter(forCreatingNewCustomerAccount InputForts.ForCreatingNewCustomerAccount, logger MyLogger.LoggerI) (*HTTPSAdapter, error){
+func NewHTTPSAdapter(
+	forCreatingNewCustomerAccount InputForts.ForCreatingNewCustomerAccount, 
+	logger MyLogger.LoggerI,
+	forCustomerLogin InputForts.ForCustomerLogin) (*HTTPSAdapter, error){
 	if forCreatingNewCustomerAccount==nil{
 		log.Panic("ForCreatingNewCustomerAccount is not provided")
 	}
 	if logger==nil{
 		log.Panic("Logger is not provided")
 	}
+	if forCustomerLogin==nil{
+		log.Panic("ForCustomerLogin is not provided")
+	}
 	
 	return &HTTPSAdapter{
 		forCreatingNewCustomerAccount:forCreatingNewCustomerAccount,
 		logger: logger,
+		forCustomerLogin: forCustomerLogin,
 	}, nil
 }
 
@@ -57,6 +65,7 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 
 	r.Post("/customer-account",a.createCustomerAccount)
 	r.Post("/customer-account-activation/{email}/{token}", a.activateCustomerAccount)
+	r.Post("/check-login", a.checkLogin)
 
 	return r
 }
@@ -133,5 +142,58 @@ func (a *HTTPSAdapter) activateCustomerAccount(w http.ResponseWriter, r *http.Re
 		Data: string(customer_info_text),
 	}
 	a.writeJSON(w, res, http.StatusOK)
+}
+
+type CheckLoginData struct{
+	IsMatched bool `json:"is_matched"`
+	CustomerID int64 `json:"customer_id"`
+}
+type LoginInfo struct{
+	Email string `json:"email"`
+	Password string `json:"password"`
+}
+func (a *HTTPSAdapter) checkLogin(w http.ResponseWriter, r *http.Request){
+	login_info:=LoginInfo{}
+
+	err:=a.readJSON(w, r, &login_info)
+	if err!=nil{
+		if errors.Is(err, ErrContentTypeIsNotJSON){
+			a.errorJSON(w, errors.New("Content-Type must be application/json"), http.StatusBadRequest)
+			return
+		} else{
+			log.Panicf("Unknow error: %v", err)
+		}
+	}
+
+	is_matched, customer_id, err:= a.forCustomerLogin.CheckLogin(login_info.Email, login_info.Password)
+	if err!=nil{
+		if errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			a.errorJSON(w, errors.New("Something went wrong"), http.StatusInternalServerError)
+		} else if errors.Is(err, InputForts.ErrAccountStateIsNotActive){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		}else{
+			log.Panicf("Unknown error: %v", err)
+		}
+		return
+	}
+
+	resp:=jsonResponse{
+		IsHasError: false,
+	}
+	if is_matched{
+		resp.Data=CheckLoginData{
+			IsMatched:true, 
+			CustomerID: customer_id,
+		}
+	} else{
+		resp.Data=CheckLoginData{
+			IsMatched:false, 
+			CustomerID: -1,
+		}
+	}
+
+	a.writeJSON(w, resp, http.StatusOK)
 }
 

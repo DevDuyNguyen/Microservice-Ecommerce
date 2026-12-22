@@ -12,6 +12,8 @@ type ForCRUDCustomerAccount interface {
 	// RemoveVerificationTokenByCustomerAccountEmail(email string) error
 	ActivateCustomerAccountByEmail(email string) error
 	GetCustomerDetailByEmail(email string) (DomainObjects.Customer, error)
+	GetCustomerPasswordByEmail(email string) (string, error)
+	IsCustomerActive(email string) (bool, error)
 }
 
 
