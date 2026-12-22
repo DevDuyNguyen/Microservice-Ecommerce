@@ -10,6 +10,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 
 	"github.com/go-chi/chi/v5"
 	"github.com/go-chi/chi/v5/middleware"
@@ -21,6 +22,7 @@ type HTTPSAdapter struct {
 	forCreatingNewCustomerAccount InputForts.ForCreatingNewCustomerAccount
 	logger MyLogger.LoggerI
 	forCustomerLogin InputForts.ForCustomerLogin
+	forManagingCustomerAccount InputForts.ForManagingCustomerAccount
 }
 
 // All responses back to the client must be json and must follow this format
@@ -33,7 +35,9 @@ type jsonResponse struct{
 func NewHTTPSAdapter(
 	forCreatingNewCustomerAccount InputForts.ForCreatingNewCustomerAccount, 
 	logger MyLogger.LoggerI,
-	forCustomerLogin InputForts.ForCustomerLogin) (*HTTPSAdapter, error){
+	forCustomerLogin InputForts.ForCustomerLogin,
+	forManagingCustomerAccount InputForts.ForManagingCustomerAccount,
+) (*HTTPSAdapter, error){
 	if forCreatingNewCustomerAccount==nil{
 		log.Panic("ForCreatingNewCustomerAccount is not provided")
 	}
@@ -43,11 +47,15 @@ func NewHTTPSAdapter(
 	if forCustomerLogin==nil{
 		log.Panic("ForCustomerLogin is not provided")
 	}
+	if forManagingCustomerAccount==nil{
+		log.Panic("ForManagingCustomerAccount is not provided")
+	}
 	
 	return &HTTPSAdapter{
 		forCreatingNewCustomerAccount:forCreatingNewCustomerAccount,
 		logger: logger,
 		forCustomerLogin: forCustomerLogin,
+		forManagingCustomerAccount: forManagingCustomerAccount,
 	}, nil
 }
 
@@ -66,6 +74,7 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 	r.Post("/customer-account",a.createCustomerAccount)
 	r.Post("/customer-account-activation/{email}/{token}", a.activateCustomerAccount)
 	r.Post("/check-login", a.checkLogin)
+	r.Get("/customer/{id}", a.getCustomerAccount)
 
 	return r
 }
@@ -197,3 +206,58 @@ func (a *HTTPSAdapter) checkLogin(w http.ResponseWriter, r *http.Request){
 	a.writeJSON(w, resp, http.StatusOK)
 }
 
+//refactor with middleware pattern
+func (a* HTTPSAdapter) extractIdentity(w http.ResponseWriter, r *http.Request) (InputForts.Identity, error){
+	raw_identity:=r.Header.Get(os.Getenv("PROPAGATED_IDENTITY_HEADER"))
+	log.Printf("raw_identity: %s", raw_identity)
+	if raw_identity==""{
+		return InputForts.Identity{}, ErrIdentityIsNoPropagated
+	}
+	
+	var identity InputForts.Identity
+	err:=json.Unmarshal([]byte(raw_identity), &identity)
+	if err!=nil{
+		return InputForts.Identity{}, ErrSomethingWentWrong
+	}
+
+	return identity, err
+}
+
+func (a *HTTPSAdapter) getCustomerAccount(w http.ResponseWriter, r *http.Request){
+	identity,err:=a.extractIdentity(w, r)
+	if err!=nil{
+		if errors.Is(err, ErrIdentityIsNoPropagated){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, ErrSomethingWentWrong){
+			a.errorJSON(w, err, http.StatusInternalServerError)
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+		return
+	}
+
+	target_customer_id, err:=strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		return
+	}
+
+	customer_info, err:= a.forManagingCustomerAccount.ViewCustomerAccount(identity, target_customer_id)
+	if err!=nil{
+		if errors.Is(err, InputForts.ErrSomethingWentWrongInInPutPortExecution){
+			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		} else{
+			log.Panicf("Unknow error: %v", err)
+		}
+		return
+	}
+
+	a.writeJSON(
+		w,
+		jsonResponse{
+			IsHasError: false,
+			Data: customer_info,
+		}, 
+		http.StatusOK,
+	)
+}

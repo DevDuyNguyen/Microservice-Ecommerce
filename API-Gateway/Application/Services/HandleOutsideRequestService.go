@@ -60,7 +60,7 @@ func (s *HandleOutsideRequestService) CustomerLogin(email string, password strin
 	}
 
 	signed_jwt, _:=s.forIssueingAndVerifyingJWT.Issue(OutputPorts.Identity{
-		CustomerID: customer_id,
+		ID: customer_id,
 		Role: OutputPorts.Customer,
 	})
 	

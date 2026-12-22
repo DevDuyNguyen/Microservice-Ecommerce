@@ -8,8 +8,8 @@ const (
 
 // Identity is what the application knows about an authenticated customer.
 type Identity struct {
-	CustomerID int64
-	Role       Roles
+	ID   int64 `json:"id"`
+	Role Roles `json:"role"`
 }
 
 type TokenService interface {

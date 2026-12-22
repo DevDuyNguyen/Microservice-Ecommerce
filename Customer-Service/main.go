@@ -97,7 +97,9 @@ func main() {
 
 	forCustomerLogin:=Services.NewCustomerLoginService(logger, forHasingAndComparingPassword, forCRUDCustomerAccount)
 
-	https_adapter, err:=InputAdapters.NewHTTPSAdapter(forCreatingNewCustomerAccount, logger, forCustomerLogin)
+	forManagingCustomerAccount:=Services.NewManagingCustonerAccountService(logger, forCRUDCustomerAccount)
+
+	https_adapter, err:=InputAdapters.NewHTTPSAdapter(forCreatingNewCustomerAccount, logger, forCustomerLogin, forManagingCustomerAccount)
 	if err!=nil{
 		log.Panicf("Unknown error:%v", err)
 	}

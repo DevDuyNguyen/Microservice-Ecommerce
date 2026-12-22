@@ -9,6 +9,7 @@ var ErrSomethingWentWrongInInPutPortExecution = errors.New("Something went wrong
 var ErrVerificationTokenDoesNotMatch = errors.New("Customer's verification token does not match database's verification token")
 var ErrAccountStateIsNotUnActivated = errors.New("Cusomter account is not unactivated")
 var ErrAccountStateIsNotActive = errors.New("Cusomter account is not active")
+var ErrUnAuthorized=errors.New("This action is unathorized")
 
 type ServiceNotAvailableError struct{
 	Mess string

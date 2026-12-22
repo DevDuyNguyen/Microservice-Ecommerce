@@ -32,6 +32,8 @@ type CustomerDAO struct {
 	logger MyLogger.LoggerI
 }
 
+var _ OutputForts.ForCRUDCustomerAccount= (*CustomerDAO)(nil)
+
 func NewCustomerDAO(dbMgr *DatabaseManager, logger MyLogger.LoggerI) (*CustomerDAO, error){
 	if dbMgr==nil{
 		log.Panicf("DatabaseManager is not provided")
@@ -385,4 +387,24 @@ func (dao *CustomerDAO) IsCustomerActive(email string) (bool, error){
 	} else{
 		return status==string(DomainObjects.Active), nil
 	}
+}
+
+func (dao *CustomerDAO) GetCustomerDetailByID(id int64) (DomainObjects.Customer, error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(),nil)
+	}
+
+	row:= conn.QueryRow("SELECT ID, Name, Email, PhoneNumber, Status, PhysicalAddress FROM Customer WHERE id=$1", id)
+	customer_info:=DomainObjects.Customer{}
+	err:=row.Scan(&customer_info.ID, &customer_info.Name, &customer_info.Email, &customer_info.PhoneNumber, &customer_info.Status, &customer_info.PhysicalAddress)
+	if err!=nil{
+		if errors.Is(err, sql.ErrNoRows){
+			return DomainObjects.Customer{}, OutputForts.ErrNoMatchingCustomerAccount
+		} else{
+			dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.GetCustomerDetailByEmail()"})
+			return DomainObjects.Customer{}, OutputForts.ErrSomethingWentWrongInOutputPortExecution
+		}
+	}
+	return customer_info, nil
 }

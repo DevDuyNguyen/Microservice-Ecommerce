@@ -4,11 +4,15 @@ import (
 	InputPorts "API-Gateway/Ports/In"
 	OutputPorts "API-Gateway/Ports/Out"
 	MyLogger "API-Gateway/helpers/Logger"
+	"encoding/json"
 	"errors"
+	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
 	"strconv"
+	"time"
 
 	"github.com/go-chi/chi/middleware"
 	"github.com/go-chi/chi/v5"
@@ -58,6 +62,11 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 
 	r.Post("/customer-login", a.CustomerLogin)
 	r.Get("/test-jwt", a.TestJWT)
+
+	r.Group(func(r chi.Router) {
+		r.Use(a.authenticateAndCreateIdentityHeader)
+		r.Get("/customer/{id}", a.getCustomerAccount)
+	})
 
 	return r
 }
@@ -123,21 +132,21 @@ func (a *HTTPSAdapter) CustomerLogin(w http.ResponseWriter, r *http.Request){
 	a.writeJSON(w, resp, http.StatusOK)
 }
 
-func (a *HTTPSAdapter) ExtractJWTCookie(w http.ResponseWriter, r *http.Request) (*http.Cookie){
-	c,err:=r.Cookie(os.Getenv("JWT_TOKEN_NAME"))
+func (a *HTTPSAdapter) ExtractJWTCookie(w http.ResponseWriter, r *http.Request) (*http.Cookie, error){
+	return r.Cookie(os.Getenv("JWT_TOKEN_NAME"))
+}
+
+func (a *HTTPSAdapter) TestJWT(w http.ResponseWriter, r *http.Request){
+	cookie, err:=a.ExtractJWTCookie(w,r)
 	if err != nil {
 		if errors.Is(err, http.ErrNoCookie) {
 			a.errorJSON(w, errors.New("You are not logged in"), http.StatusUnauthorized)
 		} else{
 			log.Panicf("Unknow error: %v", err)
 		}
-		return nil
+		return
 	}
-	return c
-}
 
-func (a *HTTPSAdapter) TestJWT(w http.ResponseWriter, r *http.Request){
-	cookie:=a.ExtractJWTCookie(w,r)
 	identity,err:=a.forHandlingOutsideRequest.CheckJWTLoginToken((*cookie).Value)
 	if err!=nil{
 		if errors.Is(err, InputPorts.ErrSomethingWentWrongInInPutPortExecution){
@@ -151,4 +160,87 @@ func (a *HTTPSAdapter) TestJWT(w http.ResponseWriter, r *http.Request){
 	}
 
 	a.writeJSON(w, identity, http.StatusOK)
+}
+
+func (a *HTTPSAdapter) authenticateAndCreateIdentityHeader(next http.Handler) http.Handler{
+	return http.HandlerFunc( func(w http.ResponseWriter, r *http.Request){
+		cookie, err:=a.ExtractJWTCookie(w,r)
+		if err != nil {
+			if errors.Is(err, http.ErrNoCookie) {
+				a.errorJSON(w, errors.New("You are not logged in"), http.StatusUnauthorized)
+			} else{
+				log.Panicf("Unknow error: %v", err)
+			}
+			return
+		}
+
+		identity,err:=a.forHandlingOutsideRequest.CheckJWTLoginToken((*cookie).Value)
+		if err!=nil{
+			if errors.Is(err, InputPorts.ErrSomethingWentWrongInInPutPortExecution){
+				a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+			} else if errors.Is(err, OutputPorts.ErrInvalidJWTLoginToken){
+				a.errorJSON(w, errors.New("Invalid login cookie"), http.StatusUnauthorized)
+			} else{
+				log.Panicf("Unknow error: %v", err)
+			}
+			return
+		}
+
+		text_identity,err:=json.Marshal(identity)
+		if err!=nil{
+			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+			return 
+		}
+
+		r.Header.Add(os.Getenv("PROPAGATED_IDENTITY_HEADER"), string(text_identity))
+		next.ServeHTTP(w, r)
+	})
+}
+
+func (a *HTTPSAdapter) getCustomerAccount(w http.ResponseWriter, r *http.Request){
+	target_customer_id:=chi.URLParam(r,"id")
+	if target_customer_id==""{
+		a.errorJSON(w, errors.New("Customer id is not provided"), http.StatusBadRequest)
+		return
+	}
+
+	client := &http.Client{Timeout: 10 * time.Second}
+
+	endpoint:=fmt.Sprintf("%s/customer/%s",os.Getenv("CUSTOMER_SERVICE"), target_customer_id)
+	req, err := http.NewRequest(
+		http.MethodGet, 
+		endpoint, 
+		nil,
+	)
+    if err != nil {
+        a.logger.PrintError(err.Error(), nil)
+		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		return
+    }
+    req.Header.Set("Content-Type", "application/json")
+	req.Header.Set(os.Getenv("PROPAGATED_IDENTITY_HEADER"), r.Header.Get(os.Getenv("PROPAGATED_IDENTITY_HEADER")))
+
+	resp, err := client.Do(req)
+    if err != nil {
+        a.logger.PrintError(err.Error(), nil)
+		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		return
+    }
+    defer resp.Body.Close()
+
+	// if resp.StatusCode!=http.StatusOK{
+	// 	a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+	// 	return
+	// }
+
+	customer_account,err:=io.ReadAll(resp.Body)
+	if err != nil {
+        a.logger.PrintError(err.Error(), nil)
+		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		return
+    }
+
+	w.Header().Set("Content-Type","application/json")
+	w.WriteHeader(resp.StatusCode)
+	w.Write(customer_account)
 }

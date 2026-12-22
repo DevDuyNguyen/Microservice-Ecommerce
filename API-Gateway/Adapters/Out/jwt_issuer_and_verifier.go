@@ -12,7 +12,7 @@ import (
 )
 
 type jwtClaims struct {
-    CustomerID int64  `json:"customer_id"`
+    ID int64  `json:"id"`
     Role      string `json:"role"`
     jwt.RegisteredClaims
 }
@@ -42,10 +42,10 @@ func NewJWTIssuerAndVerifier(secret []byte, ttl time.Duration, logger MyLogger.L
 func (s *JWTIssuerAndVerifier) Issue(id OutputPorts.Identity) (string, error) {
     now := time.Now()
     claims := jwtClaims{
-        CustomerID: id.CustomerID,
+        ID: id.ID,
         Role:      string(id.Role),
         RegisteredClaims: jwt.RegisteredClaims{
-            Subject:   fmt.Sprint(id.CustomerID),
+            Subject:   fmt.Sprint(id.ID),
             IssuedAt:  jwt.NewNumericDate(now),
             ExpiresAt: jwt.NewNumericDate(now.Add(s.ttl)),
         },
@@ -71,5 +71,5 @@ func (s *JWTIssuerAndVerifier) Verify(token string) (OutputPorts.Identity, error
         }
 
     }
-    return OutputPorts.Identity{CustomerID: claims.CustomerID, Role: OutputPorts.Roles(claims.Role)}, nil
+    return OutputPorts.Identity{ID: claims.ID, Role: OutputPorts.Roles(claims.Role)}, nil
 }
