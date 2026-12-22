@@ -90,6 +90,7 @@ func main() {
 		logger,
 		forCheckingCustomerLogin,
 		forIssueingAndVerifyingJWT,
+		forCRUDCustomerAccount,
 	)
 
 	https_adapter:=InputAdapters.NewNewHTTPSAdapter(

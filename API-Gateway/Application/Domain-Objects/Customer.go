@@ -1,5 +1,7 @@
 package DomainObjects
 
+import "time"
+
 type Statuses string
 
 const (
@@ -9,12 +11,7 @@ const (
 )
 
 type Customer struct {
-	ID              int64    `json:"id,omitempty"`
-	Name            string   `json:"name"`
-	Email           string   `json:"email"`
-	PhoneNumber     string   `json:"phone_number"`
-	Password        string   `json:"password"`
-	ConfirmPassword string   `json:"confirm_password"`
-	Status          Statuses `json:"status"`
-	PhysicalAddress string   `json:"physical_address"`
+	ID                 int64    `json:"id,omitempty"`
+	Status             Statuses `json:"status"`
+	LastPasswordUpdate time.Time `json:"last_password_update"`
 }

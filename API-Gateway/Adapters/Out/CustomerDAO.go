@@ -4,6 +4,8 @@ import (
 	DomainObjects "API-Gateway/Application/Domain-Objects"
 	OutputPorts "API-Gateway/Ports/Out"
 	MyLogger "API-Gateway/helpers/Logger"
+	"database/sql"
+	"errors"
 	"log"
 	"time"
 )
@@ -86,4 +88,24 @@ func (dao *CustomerDAO) UpdateCustomerLastPasswordChange(id int64, last_password
 	}
 
 	return nil
+}
+
+func (dao *CustomerDAO) GetCustomerByID(id int64) (DomainObjects.Customer, error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(),nil)
+	}
+
+	row:= conn.QueryRow("SELECT ID, Status, LastPasswordUpdate FROM Customer WHERE id=$1", id)
+	customer_info:=DomainObjects.Customer{}
+	err:=row.Scan(&customer_info.ID, &customer_info.Status, &customer_info.LastPasswordUpdate)
+	if err!=nil{
+		if errors.Is(err, sql.ErrNoRows){
+			return DomainObjects.Customer{}, OutputPorts.ErrNoMatchingCustomerAccount
+		} else{
+			dao.logger.PrintError(err.Error(), map[string]string{"Location":"CustomerDAO.GetCustomerDetailByEmail()"})
+			return DomainObjects.Customer{}, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
+		}
+	}
+	return customer_info, nil
 }

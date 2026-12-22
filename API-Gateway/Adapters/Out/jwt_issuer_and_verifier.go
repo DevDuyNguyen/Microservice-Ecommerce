@@ -71,5 +71,9 @@ func (s *JWTIssuerAndVerifier) Verify(token string) (OutputPorts.Identity, error
         }
 
     }
-    return OutputPorts.Identity{ID: claims.ID, Role: OutputPorts.Roles(claims.Role)}, nil
+    return OutputPorts.Identity{
+        ID: claims.ID, 
+        Role: OutputPorts.Roles(claims.Role),
+        JWTIssueAt: claims.IssuedAt.Time,
+        }, nil
 }
