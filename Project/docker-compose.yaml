@@ -52,6 +52,13 @@ services:
     env_file: api-gateway-db.dev.env
     volumes:
       - "./container-volumes/api-gateway-db:/var/lib/postgresql/data"
+  api-gateway:
+    build:
+      context: ./../API-Gateway/
+      dockerfile: api-gateway.dockerfile
+    ports:
+      - "3002:3000"
+    env_file: ./api-gateway.dev.env
   employee-service-database:
     image: postgres:14
     ports:
