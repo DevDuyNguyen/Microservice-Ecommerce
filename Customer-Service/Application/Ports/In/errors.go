@@ -10,6 +10,7 @@ var ErrVerificationTokenDoesNotMatch = errors.New("Customer's verification token
 var ErrAccountStateIsNotUnActivated = errors.New("Cusomter account is not unactivated")
 var ErrAccountStateIsNotActive = errors.New("Cusomter account is not active")
 var ErrUnAuthorized=errors.New("This action is unathorized")
+var ErrNoMessageServiceNotAvailable=errors.New("Service is not available")
 
 type ServiceNotAvailableError struct{
 	Mess string

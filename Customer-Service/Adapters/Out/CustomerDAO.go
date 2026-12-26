@@ -408,3 +408,40 @@ func (dao *CustomerDAO) GetCustomerDetailByID(id int64) (DomainObjects.Customer,
 	}
 	return customer_info, nil
 }
+
+func (dao *CustomerDAO) UpdateNameAndAddress(id int64, name string, addr string) (error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(),nil)
+	}
+
+	tx, err:=conn.Begin()
+	if err!=nil{
+		dao.logger.PrintError("Cannot begin a transaction", nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+	defer tx.Rollback()
+
+	if name!=""{
+		_,err=tx.Exec(`UPDATE Customer SET Name=$1 WHERE ID=$2`, name, id)
+		if err!=nil{
+			dao.logger.PrintError(err.Error(), nil)
+			return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+		}
+	}
+	if addr!=""{
+		_,err=tx.Exec(`UPDATE Customer SET PhysicalAddress=$1 WHERE ID=$2`, addr, id)
+		if err!=nil{
+			dao.logger.PrintError(err.Error(), nil)
+			return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+		}
+	}
+
+	err=tx.Commit()
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	return nil
+}

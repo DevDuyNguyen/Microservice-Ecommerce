@@ -198,3 +198,7 @@ func (s *HandleOutsideRequestService) ViewingCustomerAccount(customer_id int64, 
 
 	return customer.(DomainObjects.FullCustomer), nil
 }
+
+func (s *HandleOutsideRequestService) UpdatingCustomerAccount(customer_id int64, name string, physical_address string) (DomainObjects.FullCustomer, error){
+
+}

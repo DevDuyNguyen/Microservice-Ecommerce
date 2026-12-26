@@ -10,4 +10,5 @@ type ForHandlingOutsideRequest interface {
 	CustomerLogin(email string, password string) (string, error)
 	CheckJWTLoginToken(signed_jwt string) (OutputPorts.Identity, error)
 	ViewingCustomerAccount(customer_id int64, identity OutputPorts.Identity) (DomainObjects.FullCustomer, error)
+	UpdatingCustomerAccount(customer_id int64, name string, physical_address string) (DomainObjects.FullCustomer, error)
 }

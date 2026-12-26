@@ -15,6 +15,7 @@ type ForCRUDCustomerAccount interface {
 	GetCustomerPasswordByEmail(email string) (string, error)
 	IsCustomerActive(email string) (bool, error)
 	GetCustomerDetailByID(id int64) (DomainObjects.Customer, error)
+	UpdateNameAndAddress(id int64, name string, addr string) (error)
 }
 
 

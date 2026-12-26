@@ -26,10 +26,10 @@ type HTTPSAdapter struct {
 }
 
 // All responses back to the client must be json and must follow this format
-type jsonResponse struct{
+type jsonResponse [T any] struct{
 	IsHasError bool `json:"is_has_error"`
 	Message string `json:"message"`
-	Data any `json:"data,omitempty"`
+	Data T `json:"data,omitempty"`
 }
 
 func NewHTTPSAdapter(
@@ -75,6 +75,7 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 	r.Post("/customer-account-activation/{email}/{token}", a.activateCustomerAccount)
 	r.Post("/check-login", a.checkLogin)
 	r.Get("/customer/{id}", a.getCustomerAccount)
+	r.Patch("/customer/{id}", a.updateCustomerAccount)
 
 	return r
 }
@@ -93,7 +94,7 @@ func (a *HTTPSAdapter) createCustomerAccount(w http.ResponseWriter, r *http.Requ
 
 	err=a.forCreatingNewCustomerAccount.CustomerRegistration(customer_account_info)
 	if err==nil{
-		resp:=jsonResponse{
+		resp:=jsonResponse[any]{
 			IsHasError: false,
 			Message: "Customer account is created, please check your email for activation link",
 		}
@@ -138,17 +139,17 @@ func (a *HTTPSAdapter) activateCustomerAccount(w http.ResponseWriter, r *http.Re
 		return
 	}
 
-	customer_info_text, err:=json.Marshal(customer_info)
-	if err!=nil{
-		a.logger.PrintError(err.Error(), map[string]string{"location":"HTTPSAdapter.activateCustomerAccount()"})
-		a.errorJSON(w, errors.New("Something went wrong"), http.StatusInternalServerError)
-		return
-	}
+	// customer_info_text, err:=json.Marshal(customer_info)
+	// if err!=nil{
+	// 	a.logger.PrintError(err.Error(), map[string]string{"location":"HTTPSAdapter.activateCustomerAccount()"})
+	// 	a.errorJSON(w, errors.New("Something went wrong"), http.StatusInternalServerError)
+	// 	return
+	// }
 
-	res:=jsonResponse{
+	res:=jsonResponse[DomainObjects.Customer]{
 		IsHasError: false,
 		Message: "Customer account is successfully activated",
-		Data: string(customer_info_text),
+		Data: customer_info,
 	}
 	a.writeJSON(w, res, http.StatusOK)
 }
@@ -188,7 +189,7 @@ func (a *HTTPSAdapter) checkLogin(w http.ResponseWriter, r *http.Request){
 		return
 	}
 
-	resp:=jsonResponse{
+	resp:=jsonResponse[CheckLoginData]{
 		IsHasError: false,
 	}
 	if is_matched{
@@ -256,10 +257,59 @@ func (a *HTTPSAdapter) getCustomerAccount(w http.ResponseWriter, r *http.Request
 
 	a.writeJSON(
 		w,
-		jsonResponse{
+		jsonResponse[DomainObjects.Customer]{
 			IsHasError: false,
 			Data: customer_info,
 		}, 
 		http.StatusOK,
 	)
+}
+
+func (a *HTTPSAdapter) updateCustomerAccount(w http.ResponseWriter, r *http.Request){
+	identity,err:=a.extractIdentity(w, r)
+	if err!=nil{
+		if errors.Is(err, ErrIdentityIsNoPropagated){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, ErrSomethingWentWrong){
+			a.errorJSON(w, err, http.StatusInternalServerError)
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+		return
+	}
+
+	target_customer_id, err:=strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		return
+	}
+
+	var json_req struct{
+		Name string `json:"name"`
+		PhysicalAddress string `json:"physical_address"`
+	}
+	err=a.readJSON(w, r, &json_req)
+	if err != nil {
+		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		return
+	}
+
+	customer,err:= a.forManagingCustomerAccount.UpdatingCustomerAccount(identity, target_customer_id, json_req.Name, json_req.PhysicalAddress)
+	if err!=nil{
+		if errors.Is(err, InputForts.ErrSomethingWentWrongInInPutPortExecution){
+			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		} else if errors.Is(err,InputForts.ErrNoMessageServiceNotAvailable){
+			a.errorJSON(w, err, http.StatusInternalServerError)
+		} else if errors.As(err, new(*InputForts.ValidationError)){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		}
+		return
+	}
+
+	resp:=jsonResponse[DomainObjects.Customer]{
+		IsHasError: false,
+		Data: customer,
+	}
+
+	a.writeJSON(w, resp, http.StatusOK)
 }

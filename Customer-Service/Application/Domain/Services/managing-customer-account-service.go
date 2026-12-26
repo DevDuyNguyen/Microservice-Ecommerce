@@ -15,6 +15,7 @@ import (
 type ManagingCustonerAccountService struct{
 	logger MyLogger.LoggerI
 	forCRUDCustomerAccount OutputForts.ForCRUDCustomerAccount
+	forCheckingValidPhysicalAddress OutputForts.ForCheckingValidPhysicalAddress
 }
 
 var _ InputForts.ForManagingCustomerAccount= (*ManagingCustonerAccountService)(nil)
@@ -22,6 +23,7 @@ var _ InputForts.ForManagingCustomerAccount= (*ManagingCustonerAccountService)(n
 func NewManagingCustonerAccountService(
 	logger MyLogger.LoggerI,
 	forCRUDCustomerAccount OutputForts.ForCRUDCustomerAccount,
+	forCheckingValidPhysicalAddress OutputForts.ForCheckingValidPhysicalAddress,
 )(*ManagingCustonerAccountService){
 	if logger==nil{
 		log.Panicf("Logger is not provided")
@@ -29,10 +31,14 @@ func NewManagingCustonerAccountService(
 	if forCRUDCustomerAccount==nil{
 		log.Panicf("ForCRUDCustomerAccount is not provided")
 	}
+	if forCheckingValidPhysicalAddress==nil{
+		log.Panicf("ForCheckingValidPhysicalAddress is not provided")
+	}
 
 	return &ManagingCustonerAccountService{
 		logger: logger,
 		forCRUDCustomerAccount: forCRUDCustomerAccount,
+		forCheckingValidPhysicalAddress: forCheckingValidPhysicalAddress,
 	}
 }
 
@@ -55,4 +61,53 @@ func (s *ManagingCustonerAccountService) ViewCustomerAccount(idt InputForts.Iden
 	}
 
 	return customer_acc, nil
+}
+
+func (s *ManagingCustonerAccountService) UpdatingCustomerAccount(idt InputForts.Identity, id int64, name string, addr string) (DomainObjects.Customer, error){
+	if idt.ID!=id || idt.Role!=InputForts.Customer{
+		return DomainObjects.Customer{}, InputForts.ErrUnAuthorized
+	}
+
+	if addr!=""{
+		is_addr_valid, err:=s.forCheckingValidPhysicalAddress.IsPhysicalAddressValid(addr)
+		if err!=nil{
+			if 
+			errors.Is(err, OutputForts.ErrRequestTimeOut)||
+			errors.Is(err,OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+				return DomainObjects.Customer{}, InputForts.ErrSomethingWentWrongInInPutPortExecution
+			} else if errors.Is(err, OutputForts.ErrCircuitBreakerIsOpened){
+				return DomainObjects.Customer{}, InputForts.ErrNoMessageServiceNotAvailable
+			} else{
+				log.Panicf("Unknown error: %v", err)
+			}
+		}
+		if !is_addr_valid{
+			return DomainObjects.Customer{}, &InputForts.ValidationError{
+				Field: "Physical address",
+				Mess: "Invalid format",
+			}
+		}
+	}
+	
+	err:=s.forCRUDCustomerAccount.UpdateNameAndAddress(id, name, addr)
+	if err!=nil{
+		if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return DomainObjects.Customer{}, InputForts.ErrSomethingWentWrongInInPutPortExecution
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+	}
+
+	customer, err:= s.forCRUDCustomerAccount.GetCustomerDetailByID(id)
+	if err!=nil{
+		if errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount){
+			s.logger.PrintFatal(fmt.Sprintf("Account %d is authenticated, but not found in database", id), nil)
+		} else if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return DomainObjects.Customer{}, InputForts.ErrSomethingWentWrongInInPutPortExecution
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+	}
+
+	return customer, nil
 }
