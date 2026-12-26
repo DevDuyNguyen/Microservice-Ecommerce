@@ -173,7 +173,11 @@ func (s *HandleOutsideRequestService) ViewingCustomerAccount(customer_id int64, 
 		resp.StatusCode!=http.StatusOK || 
 		json_resp.IsHasError{
 			s.logger.PrintError(string(raw_resp), nil)
-			return DomainObjects.FullCustomer{}, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
+			if resp.StatusCode==http.StatusInternalServerError{
+				return DomainObjects.FullCustomer{}, InputPorts.ErrSomethingWentWrongInInPutPortExecution
+			} else if resp.StatusCode==http.StatusUnauthorized{
+				return DomainObjects.FullCustomer{}, InputPorts.ErrUnAuthorized
+			}
 		}
 
 		return json_resp.Data, nil

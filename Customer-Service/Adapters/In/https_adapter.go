@@ -246,6 +246,8 @@ func (a *HTTPSAdapter) getCustomerAccount(w http.ResponseWriter, r *http.Request
 	if err!=nil{
 		if errors.Is(err, InputForts.ErrSomethingWentWrongInInPutPortExecution){
 			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		} else if errors.Is(err, InputForts.ErrUnAuthorized){
+			a.errorJSON(w, err, http.StatusUnauthorized)
 		} else{
 			log.Panicf("Unknow error: %v", err)
 		}

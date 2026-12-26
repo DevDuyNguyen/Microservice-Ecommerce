@@ -223,6 +223,8 @@ func (a *HTTPSAdapter) getCustomerAccount(w http.ResponseWriter, r *http.Request
 			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
 		} else if errors.Is(err, InputPorts.ErrServiceIsCurrentlyUnavailable){
 			a.errorJSON(w, err, http.StatusInternalServerError)
+		} else if errors.Is(err, InputPorts.ErrUnAuthorized){
+			a.errorJSON(w, err, http.StatusUnauthorized)
 		}
 		return
 	}
