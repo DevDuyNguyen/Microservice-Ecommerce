@@ -7,12 +7,10 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
-	"io"
 	"log"
 	"net/http"
 	"os"
 	"strconv"
-	"time"
 
 	"github.com/go-chi/chi/middleware"
 	"github.com/go-chi/chi/v5"
@@ -198,49 +196,40 @@ func (a *HTTPSAdapter) authenticateAndCreateIdentityHeader(next http.Handler) ht
 }
 
 func (a *HTTPSAdapter) getCustomerAccount(w http.ResponseWriter, r *http.Request){
-	target_customer_id:=chi.URLParam(r,"id")
-	if target_customer_id==""{
+	raw_customer_id:=chi.URLParam(r,"id")
+	if raw_customer_id==""{
 		a.errorJSON(w, errors.New("Customer id is not provided"), http.StatusBadRequest)
 		return
 	}
 
-	client := &http.Client{Timeout: 10 * time.Second}
+	customer_id, err:= strconv.ParseInt(raw_customer_id, 10, 64)
+	if err!=nil{
+		a.errorJSON(w, fmt.Errorf("Customer id %s is not valid", raw_customer_id), http.StatusBadRequest)
+		return
+	}
 
-	endpoint:=fmt.Sprintf("%s/customer/%s",os.Getenv("CUSTOMER_SERVICE"), target_customer_id)
-	req, err := http.NewRequest(
-		http.MethodGet, 
-		endpoint, 
-		nil,
-	)
-    if err != nil {
-        a.logger.PrintError(err.Error(), nil)
+	var identity OutputPorts.Identity
+	raw_identity:= r.Header.Get(os.Getenv("PROPAGATED_IDENTITY_HEADER"))
+	err=json.Unmarshal([]byte(raw_identity), &identity)
+	if err!=nil{
+		a.logger.PrintError(fmt.Sprintf("Wrong identity format: %s", raw_identity), nil)
 		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
 		return
-    }
-    req.Header.Set("Content-Type", "application/json")
-	req.Header.Set(os.Getenv("PROPAGATED_IDENTITY_HEADER"), r.Header.Get(os.Getenv("PROPAGATED_IDENTITY_HEADER")))
+	}
 
-	resp, err := client.Do(req)
-    if err != nil {
-        a.logger.PrintError(err.Error(), nil)
-		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+	customer,err:= a.forHandlingOutsideRequest.ViewingCustomerAccount(customer_id, identity)
+	if err!=nil{
+		if errors.Is(err,InputPorts.ErrSomethingWentWrongInInPutPortExecution){
+			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		} else if errors.Is(err, InputPorts.ErrServiceIsCurrentlyUnavailable){
+			a.errorJSON(w, err, http.StatusInternalServerError)
+		}
 		return
-    }
-    defer resp.Body.Close()
+	}
 
-	// if resp.StatusCode!=http.StatusOK{
-	// 	a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
-	// 	return
-	// }
-
-	customer_account,err:=io.ReadAll(resp.Body)
-	if err != nil {
-        a.logger.PrintError(err.Error(), nil)
-		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
-		return
-    }
-
-	w.Header().Set("Content-Type","application/json")
-	w.WriteHeader(resp.StatusCode)
-	w.Write(customer_account)
+	resp:=jsonResponse{
+		IsHasError: false,
+		Data: customer,
+	}
+	a.writeJSON(w, resp, http.StatusOK)
 }

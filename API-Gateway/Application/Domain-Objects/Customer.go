@@ -15,3 +15,12 @@ type Customer struct {
 	Status             Statuses `json:"status"`
 	LastPasswordUpdate time.Time `json:"last_password_update"`
 }
+
+type FullCustomer struct {
+	ID              int64    `json:"id,omitempty"`
+	Name            string   `json:"name"`
+	Email           string   `json:"email"`
+	PhoneNumber     string   `json:"phone_number"`
+	Status          Statuses `json:"status"`
+	PhysicalAddress string   `json:"physical_address"`
+}

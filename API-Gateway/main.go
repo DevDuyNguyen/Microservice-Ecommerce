@@ -91,6 +91,7 @@ func main() {
 		forCheckingCustomerLogin,
 		forIssueingAndVerifyingJWT,
 		forCRUDCustomerAccount,
+		circuit_breaker,
 	)
 
 	https_adapter:=InputAdapters.NewNewHTTPSAdapter(
