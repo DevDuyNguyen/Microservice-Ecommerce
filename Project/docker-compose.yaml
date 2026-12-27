@@ -35,9 +35,11 @@ services:
   customer-service:
     build:
       context: ./../Customer-Service/
+      target: dev
       dockerfile: customer-service.dockerfile
     ports:
       - "3001:3000"
+      - "23451:2345"
     env_file: ./customer-service.dev.env
   customer-service-message-relayer:
     build:

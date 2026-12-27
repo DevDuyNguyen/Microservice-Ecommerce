@@ -14,6 +14,7 @@ import (
 	"log"
 	"net/http"
 	"os"
+	"strconv"
 	"strings"
 	"time"
 )
@@ -65,7 +66,8 @@ func NewHandleOutsideRequestService(
 }
 
 func (s *HandleOutsideRequestService) sendRequest(http_medthod string, endpoint string, body io.Reader, headers http.Header) (*http.Response, error){
-	client := &http.Client{Timeout: 10 * time.Second}
+	req_timeout, err:=strconv.Atoi(os.Getenv("REQUEST_TIMEOUT"))
+	client := &http.Client{Timeout: time.Duration(req_timeout) * time.Second}
 	req, err := http.NewRequest(
 		http_medthod, 
 		endpoint, 
@@ -238,7 +240,7 @@ func (s *HandleOutsideRequestService) UpdatingCustomerAccount(identity OutputPor
 		resp, err:=s.sendRequest(
 			http.MethodPatch, 
 			endpoint, 
-			strings.NewReader(fmt.Sprintf(`{"name":%s, "physical_address":%s}`, name, physical_address)), 
+			strings.NewReader(fmt.Sprintf(`{"name":"%s", "physical_address":"%s"}`, name, physical_address)), 
 			headers,
 		)
 		if err!=nil{
