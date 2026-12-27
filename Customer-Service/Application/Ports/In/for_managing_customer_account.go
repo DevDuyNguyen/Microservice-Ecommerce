@@ -16,4 +16,5 @@ type Identity struct {
 type ForManagingCustomerAccount interface {
 	ViewCustomerAccount(idt Identity, target_customer_acc_id int64) (DomainObjects.Customer, error)
 	UpdatingCustomerAccount(idt Identity, id int64, name string, addr string) (DomainObjects.Customer, error)
+	UpdateCustomerPassword(idt Identity, id int64, old_pass string, new_pass string) (error)
 }

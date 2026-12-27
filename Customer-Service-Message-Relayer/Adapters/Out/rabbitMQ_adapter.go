@@ -52,6 +52,11 @@ func NewRabbitMQAdapter(logger MyLogger.LoggerI) (*RabbitMQAdapter,error){
 			routing_key: os.Getenv("CUSTOMER_STATUS_UPDATE_EVENT_ROUTING_KEY"),
 			exchange_type: os.Getenv("CUSTOMER_STATUS_UPDATE_EVENT_EXCHANGE_TYPE"),
 		},
+		os.Getenv("CUSTOMER_PASSWORD_UPDATE_EVENT_TYPE"):{
+			exchange: os.Getenv("CUSTOMER_PASSWORD_UPDATE_EVENT_EXCHANGE"),
+			routing_key: os.Getenv("CUSTOMER_PASSWORD_UPDATE_EVENT_EXCHANGE_TYPE"),
+			exchange_type: os.Getenv("CUSTOMER_STATUS_UPDATE_EVENT_EXCHANGE_TYPE"),
+		},
 	}
 
 	if logger==nil{

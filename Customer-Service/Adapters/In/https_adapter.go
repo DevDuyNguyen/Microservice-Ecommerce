@@ -76,6 +76,7 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 	r.Post("/check-login", a.checkLogin)
 	r.Get("/customer/{id}", a.getCustomerAccount)
 	r.Patch("/customer/{id}", a.updateCustomerAccount)
+	r.Patch("/customer/password/{id}", a.updateCustomerPassword)
 
 	return r
 }
@@ -210,7 +211,6 @@ func (a *HTTPSAdapter) checkLogin(w http.ResponseWriter, r *http.Request){
 //refactor with middleware pattern
 func (a* HTTPSAdapter) extractIdentity(w http.ResponseWriter, r *http.Request) (InputForts.Identity, error){
 	raw_identity:=r.Header.Get(os.Getenv("PROPAGATED_IDENTITY_HEADER"))
-	log.Printf("raw_identity: %s", raw_identity)
 	if raw_identity==""{
 		return InputForts.Identity{}, ErrIdentityIsNoPropagated
 	}
@@ -313,6 +313,57 @@ func (a *HTTPSAdapter) updateCustomerAccount(w http.ResponseWriter, r *http.Requ
 	resp:=jsonResponse[DomainObjects.Customer]{
 		IsHasError: false,
 		Data: customer,
+	}
+
+	a.writeJSON(w, resp, http.StatusOK)
+}
+
+func (a *HTTPSAdapter) updateCustomerPassword(w http.ResponseWriter, r *http.Request){
+	identity,err:=a.extractIdentity(w, r)
+	if err!=nil{
+		if errors.Is(err, ErrIdentityIsNoPropagated){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, ErrSomethingWentWrong){
+			a.errorJSON(w, err, http.StatusInternalServerError)
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+		return
+	}
+
+	target_customer_id, err:=strconv.ParseInt(chi.URLParam(r, "id"), 10, 64)
+	if err != nil {
+		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		return
+	}
+
+	var json_req struct{
+		OldPassword string `json:"old_password"`
+		NewPassword string `json:"new_password"`
+	}
+	err=a.readJSON(w, r, &json_req)
+	if err != nil {
+		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		return
+	}
+
+	err=a.forManagingCustomerAccount.UpdateCustomerPassword(identity, target_customer_id, json_req.OldPassword, json_req.NewPassword)
+	if err!=nil{
+		if errors.Is(err, InputForts.ErrSomethingWentWrongInInPutPortExecution){
+			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		} else if errors.Is(err, InputForts.ErrPasswordNotMatched){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, InputForts.ErrUnAuthorized){
+			a.errorJSON(w, err, http.StatusUnauthorized)
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+		return
+	}
+
+	resp:=jsonResponse[any]{
+		IsHasError: false,
+		Message: "Password is updated",
 	}
 
 	a.writeJSON(w, resp, http.StatusOK)

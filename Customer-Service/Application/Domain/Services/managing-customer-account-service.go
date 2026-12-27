@@ -16,6 +16,7 @@ type ManagingCustonerAccountService struct{
 	logger MyLogger.LoggerI
 	forCRUDCustomerAccount OutputForts.ForCRUDCustomerAccount
 	forCheckingValidPhysicalAddress OutputForts.ForCheckingValidPhysicalAddress
+	forHasingAndComparingPassword OutputForts.ForHasingAndComparingPassword
 }
 
 var _ InputForts.ForManagingCustomerAccount= (*ManagingCustonerAccountService)(nil)
@@ -24,6 +25,7 @@ func NewManagingCustonerAccountService(
 	logger MyLogger.LoggerI,
 	forCRUDCustomerAccount OutputForts.ForCRUDCustomerAccount,
 	forCheckingValidPhysicalAddress OutputForts.ForCheckingValidPhysicalAddress,
+	forHasingAndComparingPassword OutputForts.ForHasingAndComparingPassword,
 )(*ManagingCustonerAccountService){
 	if logger==nil{
 		log.Panicf("Logger is not provided")
@@ -34,11 +36,15 @@ func NewManagingCustonerAccountService(
 	if forCheckingValidPhysicalAddress==nil{
 		log.Panicf("ForCheckingValidPhysicalAddress is not provided")
 	}
+	if forHasingAndComparingPassword==nil{
+		log.Panicf("ForHasingAndComparingPassword is not provided")
+	}
 
 	return &ManagingCustonerAccountService{
 		logger: logger,
 		forCRUDCustomerAccount: forCRUDCustomerAccount,
 		forCheckingValidPhysicalAddress: forCheckingValidPhysicalAddress,
+		forHasingAndComparingPassword: forHasingAndComparingPassword,
 	}
 }
 
@@ -110,4 +116,38 @@ func (s *ManagingCustonerAccountService) UpdatingCustomerAccount(idt InputForts.
 	}
 
 	return customer, nil
+}
+
+func (s *ManagingCustonerAccountService) UpdateCustomerPassword(idt InputForts.Identity, id int64, old_pass string, new_pass string) (error){
+	if idt.ID!=id || idt.Role!=InputForts.Customer{
+		return InputForts.ErrUnAuthorized
+	}
+
+	hashed_pass,err:= s.forCRUDCustomerAccount.GetHashedCustomerPasswordByID(id)
+	if err!=nil{
+		if errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount){
+			s.logger.PrintFatal(fmt.Sprintf("Customer id %d is authenticated but not found in database", id), nil)
+		} else if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return InputForts.ErrSomethingWentWrongInInPutPortExecution
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+	}
+
+	is_matched, _:=s.forHasingAndComparingPassword.Compare(hashed_pass, old_pass)
+	if !is_matched{
+		return InputForts.ErrPasswordNotMatched
+	}
+
+	new_hashed_pass,_:=s.forHasingAndComparingPassword.HashPassword(new_pass)
+	err=s.forCRUDCustomerAccount.UpdateCustomerPassword(id, new_hashed_pass)
+	if err!=nil{
+		if errors.Is(err,OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return InputForts.ErrSomethingWentWrongInInPutPortExecution
+		} else {
+			log.Panicf("Unknown error: %v", err)
+		}
+	}
+
+	return nil
 }

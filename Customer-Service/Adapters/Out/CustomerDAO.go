@@ -445,3 +445,78 @@ func (dao *CustomerDAO) UpdateNameAndAddress(id int64, name string, addr string)
 
 	return nil
 }
+
+func (dao *CustomerDAO) UpdateCustomerPassword(id int64, new_pass string) (error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(),nil)
+	}
+
+	tx, err:=conn.Begin()
+	if err!=nil{
+		dao.logger.PrintError("Cannot begin a transaction", nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+	defer tx.Rollback()
+
+	_,err=tx.Exec(`UPDATE Customer SET Password=$1 WHERE ID=$2`, new_pass, id)
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	message:=struct{
+		ID int64 `json:"id"`
+		Password string `json:"password"`
+		UpdateTime time.Time `json:"update_time"`
+	}{
+		ID: id,
+		Password: new_pass,
+		UpdateTime: time.Now(),
+	}
+	text_message, err:=json.Marshal(message)
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	_,err=tx.Exec(
+		`INSERT INTO RelayEventMessage (Message, EventType)
+		VALUES ($1, $2)`,
+		text_message,
+		os.Getenv("CUSTOMER_PASSWORD_UPDATE_EVENT_TYPE"),
+	)
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	err=tx.Commit()
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	return nil
+}
+
+func (dao *CustomerDAO) GetHashedCustomerPasswordByID(id int64) (string, error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(),nil)
+	}
+
+	row:= conn.QueryRow("SELECT Password FROM Customer WHERE ID=$1", id)
+	var hashed_password string
+	err:=row.Scan(&hashed_password)
+	if err!=nil{
+		if errors.Is(err, sql.ErrNoRows){
+			return "", OutputForts.ErrNoMatchingCustomerAccount
+		} else{
+			dao.logger.PrintError(err.Error(), nil)
+			return "", OutputForts.ErrSomethingWentWrongInOutputPortExecution
+		}
+	}
+
+	return hashed_password, nil
+}

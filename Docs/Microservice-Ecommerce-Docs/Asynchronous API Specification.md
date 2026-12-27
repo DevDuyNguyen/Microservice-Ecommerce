@@ -46,7 +46,7 @@ Message channel: customer-account-update-notification
 
 Event message format: JSON
 
-Topic: customer.updated
+Topic: customer.updated. For full customer update.
 
 ```json
 {
@@ -60,23 +60,21 @@ Topic: customer.updated
 }
 ```
 
-Topic: customer.status.updated
+Topic: customer.status.updated. For only customer's status update.
 
 ```json
 {
     "id":111,
-    "state":"active"
+    "status":"active"
 }
 ```
 
-Topic: customer.password.updated
+Topic: customer.password.updated. For only customer's address update.
 
 ```json
 {
     "id":111,
-    "update_data":{
-        "password":"...",
-        "update_time":"..."
-    }
+    "password":"...",
+    "update_time":"..."
 }
 ```
