@@ -22,7 +22,7 @@ import (
 //[NOT DONE: not serving HTTPS yet, need to understand TLS first]
 type HTTPSAdapter struct {
 	logger MyLogger.LoggerI
-	forHandlingOutsideRequest InputPorts.ForHandlingOutsideRequest
+	forHandlingCustomerServiceRequest InputPorts.ForHandlingCustomerServiceRequest
 }
 
 // All responses back to the client must be json and must follow this format
@@ -34,17 +34,17 @@ type jsonResponse [T any] struct{
 
 func NewNewHTTPSAdapter(
 logger MyLogger.LoggerI,
-forHandlingOutsideRequest InputPorts.ForHandlingOutsideRequest) (*HTTPSAdapter){
+forHandlingCustomerServiceRequest InputPorts.ForHandlingCustomerServiceRequest) (*HTTPSAdapter){
 	if logger==nil{
 		log.Panic("Logger is not provided")
 	}
-	if forHandlingOutsideRequest==nil{
-		log.Panic("ForHandlingOutsideRequest is not provided")
+	if forHandlingCustomerServiceRequest==nil{
+		log.Panic("ForHandlingCustomerServiceRequest is not provided")
 	}
 	
 	return &HTTPSAdapter{
 		logger: logger,
-		forHandlingOutsideRequest: forHandlingOutsideRequest,
+		forHandlingCustomerServiceRequest: forHandlingCustomerServiceRequest,
 	}
 }
 
@@ -67,6 +67,7 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 		r.Use(a.authenticateAndCreateIdentityHeader)
 		r.Get("/customer/{id}", a.getCustomerAccount)
 		r.Patch("/customer/{id}", a.updateCustomerAccount)
+		r.Patch("/customer/password/{id}", a.updateCustomerPassword)
 	})
 
 	return r
@@ -88,7 +89,7 @@ func (a *HTTPSAdapter) CustomerLogin(w http.ResponseWriter, r *http.Request){
 		return
 	}
 
-	signed_jwt, err:=a.forHandlingOutsideRequest.CustomerLogin(login_info.Email, login_info.Password)
+	signed_jwt, err:=a.forHandlingCustomerServiceRequest.CustomerLogin(login_info.Email, login_info.Password)
 	if err!=nil{
 		if errors.Is(err,InputPorts.ErrSomethingWentWrongInInPutPortExecution){
 			a.errorJSON(w,ErrSomethingWentWrong, http.StatusInternalServerError)
@@ -148,7 +149,7 @@ func (a *HTTPSAdapter) TestJWT(w http.ResponseWriter, r *http.Request){
 		return
 	}
 
-	identity,err:=a.forHandlingOutsideRequest.CheckJWTLoginToken((*cookie).Value)
+	identity,err:=a.forHandlingCustomerServiceRequest.CheckJWTLoginToken((*cookie).Value)
 	if err!=nil{
 		if errors.Is(err, InputPorts.ErrSomethingWentWrongInInPutPortExecution){
 			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
@@ -175,7 +176,7 @@ func (a *HTTPSAdapter) authenticateAndCreateIdentityHeader(next http.Handler) ht
 			return
 		}
 
-		identity,err:=a.forHandlingOutsideRequest.CheckJWTLoginToken((*cookie).Value)
+		identity,err:=a.forHandlingCustomerServiceRequest.CheckJWTLoginToken((*cookie).Value)
 		if err!=nil{
 			if errors.Is(err, InputPorts.ErrSomethingWentWrongInInPutPortExecution){
 				a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
@@ -220,7 +221,7 @@ func (a *HTTPSAdapter) getCustomerAccount(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	customer,err:= a.forHandlingOutsideRequest.ViewingCustomerAccount(customer_id, identity)
+	customer,err:= a.forHandlingCustomerServiceRequest.ViewingCustomerAccount(customer_id, identity)
 	if err!=nil{
 		if errors.Is(err,InputPorts.ErrSomethingWentWrongInInPutPortExecution){
 			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
@@ -277,7 +278,7 @@ func (a *HTTPSAdapter) updateCustomerAccount(w http.ResponseWriter, r *http.Requ
         return
     }
 
-	customer, err:=a.forHandlingOutsideRequest.UpdatingCustomerAccount(identity, customer_id, json_req_body.Name, json_req_body.PhysicalAddress)
+	customer, err:=a.forHandlingCustomerServiceRequest.UpdatingCustomerAccount(identity, customer_id, json_req_body.Name, json_req_body.PhysicalAddress)
 	if err!=nil{
 		if 
 		errors.Is(err, InputPorts.ErrSomethingWentWrongInInPutPortExecution)||
@@ -293,3 +294,65 @@ func (a *HTTPSAdapter) updateCustomerAccount(w http.ResponseWriter, r *http.Requ
 
 	a.writeJSON(w, customer, http.StatusOK)
 }
+func (a *HTTPSAdapter) updateCustomerPassword(w http.ResponseWriter, r *http.Request){
+	raw_customer_id:=chi.URLParam(r,"id")
+	if raw_customer_id==""{
+		a.errorJSON(w, errors.New("Customer id is not provided"), http.StatusBadRequest)
+		return
+	}
+
+	customer_id, err:= strconv.ParseInt(raw_customer_id, 10, 64)
+	if err!=nil{
+		a.errorJSON(w, fmt.Errorf("Customer id %s is not valid", raw_customer_id), http.StatusBadRequest)
+		return
+	}
+
+	var identity OutputPorts.Identity
+	raw_identity:= r.Header.Get(os.Getenv("PROPAGATED_IDENTITY_HEADER"))
+	err=json.Unmarshal([]byte(raw_identity), &identity)
+	if err!=nil{
+		a.logger.PrintError(fmt.Sprintf("Wrong identity format: %s", raw_identity), nil)
+		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		return
+	}
+
+	raw_req_body, err := io.ReadAll(r.Body)
+    if err != nil {
+        a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+        return
+    }
+
+	var json_req_body struct{
+		OldPassword string `json:"old_password"`
+		NewPassword string `json:"new_password"`
+	}
+	err=json.Unmarshal(raw_req_body, &json_req_body)
+	if err != nil {
+        a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+        return
+    }
+
+	success_mess,err:=a.forHandlingCustomerServiceRequest.UpdateCustomerPassword(identity, customer_id, json_req_body.OldPassword, json_req_body.NewPassword)
+	if err!=nil{
+		if errors.As(err, new(*InputPorts.ErrBadRequest)){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, InputPorts.ErrSomethingWentWrongInInPutPortExecution){
+			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		} else if errors.Is(err, InputPorts.ErrUnAuthorized){
+			a.errorJSON(w, err, http.StatusUnauthorized)
+		} else if errors.Is(err, InputPorts.ErrServiceIsCurrentlyUnavailable){
+			a.errorJSON(w, err, http.StatusInternalServerError)
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+		return
+	}
+
+	resp:=jsonResponse[any]{
+		IsHasError: false,
+		Message: success_mess,
+	}
+
+	a.writeJSON(w, resp, http.StatusOK)
+}
+

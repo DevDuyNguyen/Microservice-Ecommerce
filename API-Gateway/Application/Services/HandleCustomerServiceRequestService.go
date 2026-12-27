@@ -26,24 +26,24 @@ type jsonResponse[T any] struct{
 	Data T `json:"data,omitempty"`
 }
 
-//implement interface ForHandlingOutsideRequest (input port)
-type HandleOutsideRequestService struct{
+//implement interface ForHandlingCustomerServiceRequest (input port)
+type HandleCustomerServiceRequestService struct{
 	logger MyLogger.LoggerI
 	forCheckingCustomerLogin OutputPorts.ForCheckingCustomerLogin
 	forIssueingAndVerifyingJWT OutputPorts.ForIssueingAndVerifyingJWT
 	forCRUDCustomerAccount OutputPorts.ForCRUDCustomerAccount
 	circuitBreaker OutputAdapters.CircuitBreakerI
 }
-var _ InputPorts.ForHandlingOutsideRequest= (*HandleOutsideRequestService)(nil)
+var _ InputPorts.ForHandlingCustomerServiceRequest= (*HandleCustomerServiceRequestService)(nil)
 
 
-func NewHandleOutsideRequestService(
+func NewHandleCustomerServiceRequestService(
 	logger MyLogger.LoggerI,
 	forCheckingCustomerLogin OutputPorts.ForCheckingCustomerLogin,
 	forIssueingAndVerifyingJWT OutputPorts.ForIssueingAndVerifyingJWT,
 	forCRUDCustomerAccount OutputPorts.ForCRUDCustomerAccount,
 	circuitBreaker OutputAdapters.CircuitBreakerI,
-) *HandleOutsideRequestService{
+) *HandleCustomerServiceRequestService{
 	if logger==nil{
 		log.Panicf("Logger is not provided")
 	} else if forCheckingCustomerLogin==nil{
@@ -56,7 +56,7 @@ func NewHandleOutsideRequestService(
 		log.Panicf("CircuitBreaker is not provided")
 	}
 
-	return &HandleOutsideRequestService{
+	return &HandleCustomerServiceRequestService{
 		logger: logger,
 		forCheckingCustomerLogin: forCheckingCustomerLogin,
 		forIssueingAndVerifyingJWT: forIssueingAndVerifyingJWT,
@@ -65,7 +65,7 @@ func NewHandleOutsideRequestService(
 	}
 }
 
-func (s *HandleOutsideRequestService) sendRequest(http_medthod string, endpoint string, body io.Reader, headers http.Header) (*http.Response, error){
+func (s *HandleCustomerServiceRequestService) sendRequest(http_medthod string, endpoint string, body io.Reader, headers http.Header) (*http.Response, error){
 	req_timeout, err:=strconv.Atoi(os.Getenv("REQUEST_TIMEOUT"))
 	client := &http.Client{Timeout: time.Duration(req_timeout) * time.Second}
 	req, err := http.NewRequest(
@@ -93,7 +93,7 @@ func (s *HandleOutsideRequestService) sendRequest(http_medthod string, endpoint 
 	return resp, nil
 }
 
-func (s *HandleOutsideRequestService) CustomerLogin(email string, password string)(string, error){
+func (s *HandleCustomerServiceRequestService) CustomerLogin(email string, password string)(string, error){
 
 	is_login_valid, customer_id, err:= s.forCheckingCustomerLogin.IsCustomerLoginInformationValid(email, password)
 	if err!=nil{
@@ -124,7 +124,7 @@ func (s *HandleOutsideRequestService) CustomerLogin(email string, password strin
 	return signed_jwt, nil
 }
 
-func (s *HandleOutsideRequestService) CheckJWTLoginToken(signed_jwt string) (OutputPorts.Identity, error){
+func (s *HandleCustomerServiceRequestService) CheckJWTLoginToken(signed_jwt string) (OutputPorts.Identity, error){
 	identity,err:=s.forIssueingAndVerifyingJWT.Verify(signed_jwt)
 	if err!=nil{
 		if errors.Is(err, OutputPorts.ErrInvalidJWTLoginToken){
@@ -153,7 +153,7 @@ func (s *HandleOutsideRequestService) CheckJWTLoginToken(signed_jwt string) (Out
 
 	return identity, nil
 }
-func (s *HandleOutsideRequestService) ViewingCustomerAccount(customer_id int64, identity OutputPorts.Identity) (DomainObjects.FullCustomer, error){
+func (s *HandleCustomerServiceRequestService) ViewingCustomerAccount(customer_id int64, identity OutputPorts.Identity) (DomainObjects.FullCustomer, error){
 
 	protected_call:=func (timeout_context context.Context) (interface{}, error){
 
@@ -224,7 +224,7 @@ func (s *HandleOutsideRequestService) ViewingCustomerAccount(customer_id int64, 
 	return customer.(DomainObjects.FullCustomer), nil
 }
 
-func (s *HandleOutsideRequestService) UpdatingCustomerAccount(identity OutputPorts.Identity, customer_id int64, name string, physical_address string) (DomainObjects.FullCustomer, error){
+func (s *HandleCustomerServiceRequestService) UpdatingCustomerAccount(identity OutputPorts.Identity, customer_id int64, name string, physical_address string) (DomainObjects.FullCustomer, error){
 	protected_call:=func (timeout_context context.Context) (interface{}, error){
 		endpoint:=fmt.Sprintf("%s/customer/%d",os.Getenv("CUSTOMER_SERVICE"), customer_id)
 		identity_text,err:=json.Marshal(identity)
@@ -258,12 +258,6 @@ func (s *HandleOutsideRequestService) UpdatingCustomerAccount(identity OutputPor
 			return DomainObjects.FullCustomer{}, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
 		}
 
-		var json_resp_body jsonResponse[DomainObjects.FullCustomer]
-		err=json.Unmarshal(raw_resp_body, &json_resp_body)
-		if err != nil {
-			s.logger.PrintError(err.Error(), nil)
-			return DomainObjects.FullCustomer{}, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
-		}
 
 		if resp.StatusCode!=http.StatusOK{
 			if resp.StatusCode==http.StatusInternalServerError{
@@ -271,10 +265,23 @@ func (s *HandleOutsideRequestService) UpdatingCustomerAccount(identity OutputPor
 			} else if resp.StatusCode==http.StatusServiceUnavailable{
 				return DomainObjects.FullCustomer{}, InputPorts.ErrServiceIsCurrentlyUnavailable
 			} else if resp.StatusCode==http.StatusBadRequest{
+				var json_resp_body jsonResponse[any]
+				err=json.Unmarshal(raw_resp_body, &json_resp_body)
+				if err != nil {
+					s.logger.PrintError(err.Error(), nil)
+					return DomainObjects.FullCustomer{}, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
+				}
 				return DomainObjects.FullCustomer{}, &InputPorts.ErrBadRequest{Mess:json_resp_body.Message}
 			} else{
 				log.Panicf("Unknown http error response: %s", raw_resp_body)
 			}
+		}
+
+		var json_resp_body jsonResponse[DomainObjects.FullCustomer]
+		err=json.Unmarshal(raw_resp_body, &json_resp_body)
+		if err != nil {
+			s.logger.PrintError(err.Error(), nil)
+			return DomainObjects.FullCustomer{}, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
 		}
 
 		return json_resp_body.Data, nil
@@ -298,4 +305,95 @@ func (s *HandleOutsideRequestService) UpdatingCustomerAccount(identity OutputPor
 
 	return res.(DomainObjects.FullCustomer), nil
 
+}
+func (s *HandleCustomerServiceRequestService) UpdateCustomerPassword(identity OutputPorts.Identity, customer_id int64, old_pass string, new_pass string) (string,error){
+	protected_call:=func (timeout_context context.Context) (interface{}, error){
+		endpoint:=fmt.Sprintf("%s/customer/password/%d",os.Getenv("CUSTOMER_SERVICE"), customer_id)
+		identity_text,err:=json.Marshal(identity)
+		if err != nil {
+			s.logger.PrintError(err.Error(), nil)
+			return nil, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
+		}
+		headers:= http.Header{
+			"Content-Type":[]string{"application/json"},
+			os.Getenv("PROPAGATED_IDENTITY_HEADER"):[]string{string(identity_text)},
+		}
+
+		json_req_body:=struct{
+			OldPassword string `json:"old_password"`
+			NewPassword string `json:"new_password"`
+		}{
+			OldPassword: old_pass,
+			NewPassword: new_pass,
+		}
+		text_req_body,err:=json.Marshal(json_req_body)
+		if err != nil {
+			s.logger.PrintError(err.Error(), nil)
+			return nil, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
+		}
+
+		resp, err:=s.sendRequest(
+			http.MethodPatch, 
+			endpoint, 
+			strings.NewReader(string(text_req_body)), 
+			headers,
+		)
+		if err!=nil{
+			if errors.Is(err, OutputPorts.ErrSomethingWentWrongInOutputPortExecution){
+				return nil, InputPorts.ErrSomethingWentWrongInInPutPortExecution
+			} else{
+				log.Panicf("Unknown error: %v", err)
+			}
+		}
+		defer resp.Body.Close()
+
+		raw_resp_body,err:=io.ReadAll(resp.Body)
+		if err != nil {
+			s.logger.PrintError(err.Error(), nil)
+			return nil, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
+		}
+
+		if resp.StatusCode!=http.StatusOK{
+			if resp.StatusCode==http.StatusBadRequest{
+				var json_resp_body jsonResponse[any]
+				err=json.Unmarshal(raw_resp_body, &json_resp_body)
+				if err != nil {
+					s.logger.PrintError(err.Error(), nil)
+					return nil, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
+				}
+				return nil, &InputPorts.ErrBadRequest{Mess: json_resp_body.Message}
+			} else if resp.StatusCode==http.StatusInternalServerError{
+				return nil, InputPorts.ErrSomethingWentWrongInInPutPortExecution
+			} else if resp.StatusCode==http.StatusUnauthorized{
+				return nil, InputPorts.ErrUnAuthorized
+			}
+		}
+
+		var json_resp_body jsonResponse[DomainObjects.FullCustomer]
+		err=json.Unmarshal(raw_resp_body, &json_resp_body)
+		if err != nil {
+			s.logger.PrintError(err.Error(), nil)
+			return DomainObjects.FullCustomer{}, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
+		}
+
+		return json_resp_body.Message, nil
+	}
+
+	res,err:=s.circuitBreaker.Call(protected_call)
+	if err!=nil{
+		if 
+		errors.As(err, new(*InputPorts.ErrBadRequest))||
+		errors.Is(err, InputPorts.ErrSomethingWentWrongInInPutPortExecution)||
+		errors.Is(err, InputPorts.ErrUnAuthorized){
+			return "", err
+		} else if errors.Is(err, OutputPorts.ErrRequestTimeOut){
+			return "", InputPorts.ErrSomethingWentWrongInInPutPortExecution
+		} else if errors.Is(err, OutputPorts.ErrCircuitBreakerIsOpened){
+			return "", InputPorts.ErrServiceIsCurrentlyUnavailable
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+	}
+
+	return res.(string), nil
 }

@@ -62,7 +62,6 @@ func (a *CustomerServiceAdapter) IsCustomerLoginInformationValid(email string, p
 		}
 		req.Header.Set("Content-Type","application/json")
 
-		log.Println(check_customer_login_endpoint)
 		resp, err := client.Do(req)
 		if err != nil {
 			a.logger.PrintError(err.Error(), map[string]string{"location":"CustomerServiceAdapter.IsCustomerLoginInformationValid()->protected_call-> client.Do()"})
@@ -71,7 +70,6 @@ func (a *CustomerServiceAdapter) IsCustomerLoginInformationValid(email string, p
 		defer resp.Body.Close()
 
 		body, err := io.ReadAll(resp.Body)
-		log.Println("body: ", string(body))
 		if err!=nil{
 			a.logger.PrintError(err.Error(), map[string]string{"location":"CustomerServiceAdapter.IsCustomerLoginInformationValid()->protected_call()"})
 			return false, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
@@ -84,7 +82,6 @@ func (a *CustomerServiceAdapter) IsCustomerLoginInformationValid(email string, p
 			return false, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
 		}
 
-		log.Println("Here 6")
 		if resp.StatusCode != http.StatusOK && customer_service_resp.IsHasError{
 			if customer_service_resp.Message=="No customer account matching"{
 				return false, OutputPorts.ErrNoMatchingCustomerAccount
