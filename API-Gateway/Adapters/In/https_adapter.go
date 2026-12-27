@@ -1,12 +1,14 @@
 package InputAdapters
 
 import (
+	DomainObjects "API-Gateway/Application/Domain-Objects"
 	InputPorts "API-Gateway/Ports/In"
 	OutputPorts "API-Gateway/Ports/Out"
 	MyLogger "API-Gateway/helpers/Logger"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"log"
 	"net/http"
 	"os"
@@ -24,10 +26,10 @@ type HTTPSAdapter struct {
 }
 
 // All responses back to the client must be json and must follow this format
-type jsonResponse struct{
+type jsonResponse [T any] struct{
 	IsHasError bool `json:"is_has_error"`
 	Message string `json:"message"`
-	Data any `json:"data,omitempty"`
+	Data T `json:"data,omitempty"`
 }
 
 func NewNewHTTPSAdapter(
@@ -64,6 +66,7 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 	r.Group(func(r chi.Router) {
 		r.Use(a.authenticateAndCreateIdentityHeader)
 		r.Get("/customer/{id}", a.getCustomerAccount)
+		r.Patch("/customer/{id}", a.updateCustomerAccount)
 	})
 
 	return r
@@ -94,12 +97,12 @@ func (a *HTTPSAdapter) CustomerLogin(w http.ResponseWriter, r *http.Request){
 		} else if errors.Is(err, InputPorts.ErrIncorrectLogin){
 			a.errorJSON(w, err, http.StatusBadRequest)
 		} else{
-			log.Panic("Unknow error: %v", err)
+			log.Panicf("Unknow error: %v", err)
 		}
 		return
 	}
 
-	resp:=jsonResponse{
+	resp:=jsonResponse[any]{
 		IsHasError: false,
 		Message: "Login successfully",
 	}	
@@ -229,9 +232,64 @@ func (a *HTTPSAdapter) getCustomerAccount(w http.ResponseWriter, r *http.Request
 		return
 	}
 
-	resp:=jsonResponse{
+	resp:=jsonResponse[DomainObjects.FullCustomer]{
 		IsHasError: false,
 		Data: customer,
 	}
 	a.writeJSON(w, resp, http.StatusOK)
+}
+
+func (a *HTTPSAdapter) updateCustomerAccount(w http.ResponseWriter, r *http.Request){
+	raw_customer_id:=chi.URLParam(r,"id")
+	if raw_customer_id==""{
+		a.errorJSON(w, errors.New("Customer id is not provided"), http.StatusBadRequest)
+		return
+	}
+
+	customer_id, err:= strconv.ParseInt(raw_customer_id, 10, 64)
+	if err!=nil{
+		a.errorJSON(w, fmt.Errorf("Customer id %s is not valid", raw_customer_id), http.StatusBadRequest)
+		return
+	}
+
+	var identity OutputPorts.Identity
+	raw_identity:= r.Header.Get(os.Getenv("PROPAGATED_IDENTITY_HEADER"))
+	err=json.Unmarshal([]byte(raw_identity), &identity)
+	if err!=nil{
+		a.logger.PrintError(fmt.Sprintf("Wrong identity format: %s", raw_identity), nil)
+		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		return
+	}
+
+	raw_req_body, err := io.ReadAll(r.Body)
+    if err != nil {
+        a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+        return
+    }
+
+	var json_req_body struct{
+		Name string `json:"name"`
+		PhysicalAddress string `json:"physical_address"`
+	}
+	err=json.Unmarshal(raw_req_body, &json_req_body)
+	if err != nil {
+        a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+        return
+    }
+
+	customer, err:=a.forHandlingOutsideRequest.UpdatingCustomerAccount(identity, customer_id, json_req_body.Name, json_req_body.PhysicalAddress)
+	if err!=nil{
+		if 
+		errors.Is(err, InputPorts.ErrSomethingWentWrongInInPutPortExecution)||
+		errors.Is(err, InputPorts.ErrServiceIsCurrentlyUnavailable){
+			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		} else if errors.As(err, new(*InputPorts.ErrBadRequest)){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+		return
+	}
+
+	a.writeJSON(w, customer, http.StatusOK)
 }

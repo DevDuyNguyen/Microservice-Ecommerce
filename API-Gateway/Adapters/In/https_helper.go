@@ -62,7 +62,7 @@ func (a *HTTPSAdapter) errorJSON(w http.ResponseWriter, err error, statusCode ..
 		status=http.StatusBadRequest
 	}
 
-	jsonError:= jsonResponse{
+	jsonError:= jsonResponse[any]{
 		IsHasError: true,
 		Message: err.Error(),
 	}

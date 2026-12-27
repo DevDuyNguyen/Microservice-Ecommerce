@@ -299,9 +299,13 @@ func (a *HTTPSAdapter) updateCustomerAccount(w http.ResponseWriter, r *http.Requ
 		if errors.Is(err, InputForts.ErrSomethingWentWrongInInPutPortExecution){
 			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
 		} else if errors.Is(err,InputForts.ErrNoMessageServiceNotAvailable){
-			a.errorJSON(w, err, http.StatusInternalServerError)
+			a.errorJSON(w, err, http.StatusServiceUnavailable)
 		} else if errors.As(err, new(*InputForts.ValidationError)){
 			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, InputForts.ErrUnAuthorized){
+			a.errorJSON(w, err, http.StatusUnauthorized)
+		} else{
+			log.Panicf("Unknown error: %v", err)
 		}
 		return
 	}
