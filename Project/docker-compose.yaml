@@ -17,6 +17,7 @@ services:
       - "5673:5672" #port to receive request for messaging purposes
     volumes:
       - "./container-volumes/rabbitmq:/var/lib/rabbitmq"
+      - "./container-volumes/config/rabbitmq.conf:/etc/rabbitmq/rabbitmq.conf:ro"
     env_file: rabbitmq.dev.env
   notification-service:
     build:
@@ -44,7 +45,10 @@ services:
   customer-service-message-relayer:
     build:
       context: ./../customer-service-message-relayer/
+      target: dev
       dockerfile: customer-service-message-relayer.dockerfile
+    ports:
+      - "23452:2345"
     env_file: ./customer-service-message-relayer.dev.env
   api-gateway-database:
     image: postgres:14

@@ -18,9 +18,6 @@ import (
 )
 
 func main() {
-	log.Print(os.Getenv("CHECK_CUSTOMER_LOGIN_ENDPOINT"))
-	log.Print(os.Getenv("CUSTOMER_SERVICE"))
-
 	// Load the default ".env" file from the current directory.
 	if os.Getenv("IS_CONTAINERIZED")==""{
 		if err := godotenv.Load(); err != nil {
