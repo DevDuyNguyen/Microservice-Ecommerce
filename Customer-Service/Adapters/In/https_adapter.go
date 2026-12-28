@@ -23,6 +23,7 @@ type HTTPSAdapter struct {
 	logger MyLogger.LoggerI
 	forCustomerLogin InputForts.ForCustomerLogin
 	forManagingCustomerAccount InputForts.ForManagingCustomerAccount
+	forResettingCustomerAccountPassword InputForts.ForResettingCustomerAccountPassword
 }
 
 // All responses back to the client must be json and must follow this format
@@ -37,6 +38,7 @@ func NewHTTPSAdapter(
 	logger MyLogger.LoggerI,
 	forCustomerLogin InputForts.ForCustomerLogin,
 	forManagingCustomerAccount InputForts.ForManagingCustomerAccount,
+	forResettingCustomerAccountPassword InputForts.ForResettingCustomerAccountPassword,
 ) (*HTTPSAdapter, error){
 	if forCreatingNewCustomerAccount==nil{
 		log.Panic("ForCreatingNewCustomerAccount is not provided")
@@ -50,12 +52,16 @@ func NewHTTPSAdapter(
 	if forManagingCustomerAccount==nil{
 		log.Panic("ForManagingCustomerAccount is not provided")
 	}
+	if forResettingCustomerAccountPassword==nil{
+		log.Panic("ForResettingCustomerAccountPassword is not provided")
+	}
 	
 	return &HTTPSAdapter{
 		forCreatingNewCustomerAccount:forCreatingNewCustomerAccount,
 		logger: logger,
 		forCustomerLogin: forCustomerLogin,
 		forManagingCustomerAccount: forManagingCustomerAccount,
+		forResettingCustomerAccountPassword: forResettingCustomerAccountPassword,
 	}, nil
 }
 
@@ -77,6 +83,7 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 	r.Get("/customer/{id}", a.getCustomerAccount)
 	r.Patch("/customer/{id}", a.updateCustomerAccount)
 	r.Patch("/customer/password/{id}", a.updateCustomerPassword)
+	r.Post("/forgot-password", a.forgotPassword)
 
 	return r
 }
@@ -366,5 +373,37 @@ func (a *HTTPSAdapter) updateCustomerPassword(w http.ResponseWriter, r *http.Req
 		Message: "Password is updated",
 	}
 
+	a.writeJSON(w, resp, http.StatusOK)
+}
+
+func (a *HTTPSAdapter) forgotPassword(w http.ResponseWriter, r *http.Request){
+	var json_req_body struct{
+		Email string `json:"email"`
+	}
+
+	err:=a.readJSON(w, r, &json_req_body)
+	if err!=nil{
+		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		return
+	}
+
+	err=a.forResettingCustomerAccountPassword.CreatePasswordResetTokenAndEmailNotification(json_req_body.Email)
+	if err!=nil{
+		if errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, InputForts.ErrSomethingWentWrongInInPutPortExecution){
+			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		} else if errors.Is(err, InputForts.ErrAccountStateIsNotActive){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else{
+			log.Panicf("Unknown err: %v", err)
+		}
+		return
+	}
+
+	resp:=jsonResponse[any]{
+		IsHasError: false,
+		Message: "A password reset email will be sent. Please check your email",
+	}
 	a.writeJSON(w, resp, http.StatusOK)
 }

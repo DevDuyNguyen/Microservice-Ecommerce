@@ -18,6 +18,8 @@ type ForCRUDCustomerAccount interface {
 	UpdateNameAndAddress(id int64, name string, addr string) (error)
 	UpdateCustomerPassword(id int64, new_pass string) (error)
 	GetHashedCustomerPasswordByID(id int64) (string, error)
+	CreatePasswordResetToken(cust_id int64, cust_email string, token Token) error
+	// GetCustomerIdByEmail(cust_email string) (int64, error)
 }
 
 

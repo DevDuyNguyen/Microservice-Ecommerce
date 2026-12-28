@@ -520,3 +520,64 @@ func (dao *CustomerDAO) GetHashedCustomerPasswordByID(id int64) (string, error){
 
 	return hashed_password, nil
 }
+func (dao *CustomerDAO) CreatePasswordResetToken(cust_id int64,  cust_email string, token OutputForts.Token) error {
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(),nil)
+	}
+
+	tx, err:=conn.Begin()
+	if err!=nil{
+		dao.logger.PrintError("Cannot begin a transaction", nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+	defer tx.Rollback()
+
+	_,err= tx.Exec("DELETE FROM PasswordResetToken WHERE Customer_id=$1", cust_id)
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	_,err= tx.Exec(
+		`INSERT INTO PasswordResetToken (Token, Customer_id, Expires_at)
+		VALUES ($1,$2,$3)`,
+		token.HashedToken,
+		cust_id,
+		token.ExpiresAt,
+	)
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	email,err:=json.Marshal(Email{
+		From: os.Getenv("COMPANY_EMAIL"),
+		To: cust_email,
+		Subject: "Password Reset",
+		Body: token.PlainTextToken,
+	})
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	_,err= tx.Exec(
+		`INSERT INTO RelayEventMessage (Message, EventType)
+		VALUES ($1, $2)`, 
+		string(email),
+		os.Getenv("PASSWORD_RESET_EMAIL_NOTIFICATION_COMMAND_TYPE"),
+	)
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	tx.Commit()
+
+	return nil
+}
+
+// func (dao *CustomerDAO) GetCustomerIdByEmail(cust_email string) (int64, error){
+
+// }
