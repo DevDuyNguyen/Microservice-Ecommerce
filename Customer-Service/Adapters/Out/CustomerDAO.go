@@ -578,6 +578,122 @@ func (dao *CustomerDAO) CreatePasswordResetToken(cust_id int64,  cust_email stri
 	return nil
 }
 
+func (dao *CustomerDAO) GetValidPasswordResetTokenByAccountID(id int64) (string, error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(), nil)
+	}
+
+	
+	row:= conn.QueryRow(`
+	SELECT Token, Expires_at FROM PasswordResetToken WHERE Customer_id=$1
+	`, id)
+
+	var token string
+	var expires_at time.Time
+
+	err:=row.Scan(&token, &expires_at)
+	if err!=nil{
+		if errors.Is(err, sql.ErrNoRows){
+			return "", OutputForts.ErrAccountHasNoPasswordResetToken
+		} else{
+			dao.logger.PrintError(err.Error(), nil)
+			return "", OutputForts.ErrSomethingWentWrongInOutputPortExecution
+		}
+	} else{
+		if time.Now().After(expires_at) || time.Now().Equal(expires_at){
+			return "", OutputForts.ErrTokenExpired
+		} else{
+			return token, nil
+		}
+	}
+}
+
+func (dao *CustomerDAO) ResetCustomerPassword(cust_id int64, hashed_pass string) error{
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(),nil)
+	}
+
+	tx, err:=conn.Begin()
+	if err!=nil{
+		dao.logger.PrintError("Cannot begin a transaction", nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+	defer tx.Rollback()
+
+	_,err= tx.Exec("DELETE FROM PasswordResetToken WHERE Customer_id=$1", cust_id)
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	_,err= tx.Exec(
+	`UPDATE Customer SET Password=$1 WHERE ID=$2`,
+	hashed_pass,
+	cust_id,
+	)
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	message:=struct{
+		ID int64 `json:"id"`
+		Password string `json:"password"`
+		UpdateTime time.Time `json:"update_time"`
+	}{
+		ID: cust_id,
+		Password: hashed_pass,
+		UpdateTime: time.Now(),
+	}
+	text_message, err:=json.Marshal(message)
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	_,err=tx.Exec(
+		`INSERT INTO RelayEventMessage (Message, EventType)
+		VALUES ($1, $2)`,
+		text_message,
+		os.Getenv("CUSTOMER_PASSWORD_UPDATE_EVENT_TYPE"),
+	)
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
+
+	tx.Commit()
+
+	return nil
+}
+
+func (dao *CustomerDAO) IsCustomerActiveById(cust_id int64) (bool, error){
+	conn:=dao.dbMgr.GetDBConnection()
+	if conn==nil{
+		dao.logger.PrintFatal(ErrDatabaseConnectionIsNotProvided.Error(), nil)
+	}
+
+	row:= conn.QueryRow(`
+	SELECT Status FROM Customer WHERE ID=$1
+	`, cust_id)
+
+	var status string
+
+	err:=row.Scan(&status)
+	if err!=nil{
+		if errors.Is(err, sql.ErrNoRows){
+			return false, OutputForts.ErrNoMatchingCustomerAccount
+		} else{
+			dao.logger.PrintError(err.Error(), nil)
+			return false, OutputForts.ErrSomethingWentWrongInOutputPortExecution
+		}
+	} else{
+		return status==string(DomainObjects.Active), nil
+	}
+}
+
 // func (dao *CustomerDAO) GetCustomerIdByEmail(cust_email string) (int64, error){
 
 // }

@@ -97,7 +97,7 @@ func main() {
 
 	forCustomerLogin:=Services.NewCustomerLoginService(logger, forHasingAndComparingPassword, forCRUDCustomerAccount)
 	forManagingCustomerAccount:=Services.NewManagingCustonerAccountService(logger, forCRUDCustomerAccount, forCheckingValidPhysicalAddress, forHasingAndComparingPassword)
-	forResettingCustomerAccountPassword:=Services.NewPasswordResetService(forCRUDCustomerAccount, forGeneratingAndComparingHashedToken, logger)
+	forResettingCustomerAccountPassword:=Services.NewPasswordResetService(forCRUDCustomerAccount, forGeneratingAndComparingHashedToken, logger, forHasingAndComparingPassword)
 
 	https_adapter, err:=InputAdapters.NewHTTPSAdapter(forCreatingNewCustomerAccount, logger, forCustomerLogin, forManagingCustomerAccount, forResettingCustomerAccountPassword)
 	if err!=nil{

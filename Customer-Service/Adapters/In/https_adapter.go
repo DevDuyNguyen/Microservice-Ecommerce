@@ -84,6 +84,7 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 	r.Patch("/customer/{id}", a.updateCustomerAccount)
 	r.Patch("/customer/password/{id}", a.updateCustomerPassword)
 	r.Post("/forgot-password", a.forgotPassword)
+	r.Post("/reset-password", a.resetPassword)
 
 	return r
 }
@@ -404,6 +405,44 @@ func (a *HTTPSAdapter) forgotPassword(w http.ResponseWriter, r *http.Request){
 	resp:=jsonResponse[any]{
 		IsHasError: false,
 		Message: "A password reset email will be sent. Please check your email",
+	}
+	a.writeJSON(w, resp, http.StatusOK)
+}
+
+func (a *HTTPSAdapter) resetPassword(w http.ResponseWriter, r *http.Request){
+	var json_req_body struct{
+		CustomerID int64 `json:"customer_id"`
+		NewPassword string `json:"new_password"`
+		ConfirmedPassword string `json:"confirmed_password"`
+		ResetToken string `json:"reset_token"`
+	}
+
+	err:=a.readJSON(w, r, &json_req_body)
+	if err!=nil{
+		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		return
+	}
+
+	err=a.forResettingCustomerAccountPassword.ResetCustomerPassword(json_req_body.CustomerID, json_req_body.NewPassword, json_req_body.ConfirmedPassword, json_req_body.ResetToken)
+	if err!=nil{
+		if 
+		errors.As(err, new(*InputForts.ValidationError))||
+		errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount)||
+		errors.Is(err, InputForts.ErrAccountStateIsNotActive)||
+		errors.Is(err, OutputForts.ErrAccountHasNoPasswordResetToken)||
+		errors.Is(err, OutputForts.ErrTokenExpired){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, InputForts.ErrSomethingWentWrongInInPutPortExecution){
+			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+		return
+	}
+
+	resp:=jsonResponse[any]{
+		IsHasError: false,
+		Message: "Password is successfully updated",
 	}
 	a.writeJSON(w, resp, http.StatusOK)
 }
