@@ -38,12 +38,40 @@ services:
       dockerfile: customer-service.dockerfile
     ports:
       - "3001:3000"
+    volumes:
+      - "./certs/customer-service.crt:/certs/tls.crt:ro"
+      - "./certs/customer-service.key:/certs/tls.key:ro"
+      - "./certs/ca.crt:/certs/ca.crt:ro"
     env_file: ./customer-service.dev.env
   customer-service-message-relayer:
     build:
       context: ./../customer-service-message-relayer/
       dockerfile: customer-service-message-relayer.dockerfile
     env_file: ./customer-service-message-relayer.dev.env
+  api-gateway-v2-database:
+    image: postgres:14
+    ports:
+      - "5435:5432"
+    restart: always
+    env_file: api-gateway-db.dev.env
+    volumes:
+      - "./container-volumes/api-gateway-v2-db:/var/lib/postgresql/data"
+      - "./../API-GateWay-v2/SQL/Create-Data.sql:/docker-entrypoint-initdb.d/Create-Data.sql:ro"
+  api-gateway-v2:
+    build:
+      context: ./../API-GateWay-v2/
+      dockerfile: api-gateway.dockerfile
+    ports:
+      - "8080:3000"
+    volumes:
+      - "./certs/api-gateway.crt:/certs/tls.crt:ro"
+      - "./certs/api-gateway.key:/certs/tls.key:ro"
+      - "./certs/ca.crt:/certs/ca.crt:ro"
+    env_file: ./api-gateway-v2.dev.env
+    depends_on:
+      - api-gateway-v2-database
+      - rabbitmq
+      - customer-service
   api-gateway-database:
     image: postgres:14
     ports:

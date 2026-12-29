@@ -15,7 +15,7 @@ import (
 	"github.com/go-chi/chi/v5/middleware"
 	"github.com/go-chi/cors"
 )
-
+const apiGatewayID = "spiffe://bookstore.local/api-gateway"
 //[NOT DONE: not serving HTTPS yet, need to understand TLS first]
 type HTTPSAdapter struct {
 	forCreatingNewCustomerAccount InputForts.ForCreatingNewCustomerAccount
@@ -62,10 +62,8 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 	}))
 
 	r.Use(middleware.Heartbeat("/ping"))
-
 	r.Post("/customer-account",a.createCustomerAccount)
 	r.Post("/customer-account-activation/{email}/{token}", a.activateCustomerAccount)
-	r.Post("/check-login", a.checkLogin)
 
 	return r
 }
@@ -101,6 +99,20 @@ func (a *HTTPSAdapter) createCustomerAccount(w http.ResponseWriter, r *http.Requ
 	} else{
 		log.Panicf("Unknown error: %v", err)
 	}
+}
+func (a *HTTPSAdapter) onlyAPIGateway(next http.Handler) http.Handler {
+	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.TLS == nil || len(r.TLS.VerifiedChains) == 0 {
+			a.errorJSON(w, errors.New("Client certificate is required"), http.StatusUnauthorized)
+			return
+		}
+		uris := r.TLS.VerifiedChains[0][0].URIs
+		if len(uris) != 1 || uris[0].String() != apiGatewayID {
+			a.errorJSON(w, errors.New("Service is not allowed"), http.StatusForbidden)
+			return
+		}
+		next.ServeHTTP(w, r)
+	})
 }
 
 func (a *HTTPSAdapter) activateCustomerAccount(w http.ResponseWriter, r *http.Request){
@@ -148,52 +160,5 @@ type CheckLoginData struct{
 	IsMatched bool `json:"is_matched"`
 	CustomerID int64 `json:"customer_id"`
 }
-type LoginInfo struct{
-	Email string `json:"email"`
-	Password string `json:"password"`
-}
-func (a *HTTPSAdapter) checkLogin(w http.ResponseWriter, r *http.Request){
-	login_info:=LoginInfo{}
 
-	err:=a.readJSON(w, r, &login_info)
-	if err!=nil{
-		if errors.Is(err, ErrContentTypeIsNotJSON){
-			a.errorJSON(w, errors.New("Content-Type must be application/json"), http.StatusBadRequest)
-			return
-		} else{
-			log.Panicf("Unknow error: %v", err)
-		}
-	}
-
-	is_matched, customer_id, err:= a.forCustomerLogin.CheckLogin(login_info.Email, login_info.Password)
-	if err!=nil{
-		if errors.Is(err, OutputForts.ErrNoMatchingCustomerAccount){
-			a.errorJSON(w, err, http.StatusBadRequest)
-		} else if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
-			a.errorJSON(w, errors.New("Something went wrong"), http.StatusInternalServerError)
-		} else if errors.Is(err, InputForts.ErrAccountStateIsNotActive){
-			a.errorJSON(w, err, http.StatusBadRequest)
-		}else{
-			log.Panicf("Unknown error: %v", err)
-		}
-		return
-	}
-
-	resp:=jsonResponse{
-		IsHasError: false,
-	}
-	if is_matched{
-		resp.Data=CheckLoginData{
-			IsMatched:true, 
-			CustomerID: customer_id,
-		}
-	} else{
-		resp.Data=CheckLoginData{
-			IsMatched:false, 
-			CustomerID: -1,
-		}
-	}
-
-	a.writeJSON(w, resp, http.StatusOK)
-}
 

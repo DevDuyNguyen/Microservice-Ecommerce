@@ -104,6 +104,26 @@ func main() {
 
 	port:=os.Getenv("PORT")
 
+	tls_config, err := InputAdapters.NewServerTLSConfig(
+		os.Getenv("TLS_CERT_FILE"),
+		os.Getenv("TLS_KEY_FILE"),
+		os.Getenv("TLS_CA_FILE"),
+	)
+
+	if err != nil {
+		log.Panicf("cannot set up mTLS: %v",err)
+	}
+
+	internal_server := &http.Server{
+		Addr: fmt.Sprintf("0.0.0.0:%s",os.Getenv("INTERNAL_PORT")),
+		Handler: https_adapter.InternalRoutes(),
+		TLSConfig: tls_config,
+	}
+
+	go func(){
+		log.Panic(internal_server.ListenAndServeTLS("",""))
+	}()
+
 	server := &http.Server{
 		Addr: fmt.Sprintf("0.0.0.0:%s",port),
 		Handler: https_adapter.Routes(),

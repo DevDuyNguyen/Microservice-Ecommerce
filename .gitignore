@@ -24,3 +24,5 @@ desktop.ini
 *.exe
 
 CLAUDE.md
+/Project/certs/
+/Project/container-volumes/api-gateway-db/
