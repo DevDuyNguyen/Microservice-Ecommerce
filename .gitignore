@@ -21,6 +21,6 @@ desktop.ini
 /Project/container-volumes/*
 
 #debugger
-*.exe
+*.exe*
 
 CLAUDE.md
