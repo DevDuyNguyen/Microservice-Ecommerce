@@ -397,3 +397,85 @@ func (s *HandleCustomerServiceRequestService) UpdateCustomerPassword(identity Ou
 
 	return res.(string), nil
 }
+func (s *HandleCustomerServiceRequestService) ForgotPassword(email string) (string, error){
+	protected_call:=func (timeout_context context.Context) (interface{}, error){
+		endpoint:=fmt.Sprintf("%s/forgot-password",os.Getenv("CUSTOMER_SERVICE"))
+		headers:= http.Header{
+			"Content-Type":[]string{"application/json"},
+		}
+
+		json_req_body:=struct{
+			Email string `json:"email"`
+		}{
+			Email: email,
+		}
+		text_req_body,err:=json.Marshal(json_req_body)
+		if err != nil {
+			s.logger.PrintError(err.Error(), nil)
+			return nil, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
+		}
+
+		resp, err:=s.sendRequest(
+			http.MethodPost,
+			endpoint,
+			strings.NewReader(string(text_req_body)),
+			headers,
+		)
+		if err!=nil{
+			if errors.Is(err, OutputPorts.ErrSomethingWentWrongInOutputPortExecution){
+				return nil, InputPorts.ErrSomethingWentWrongInInPutPortExecution
+			} else{
+				log.Panicf("Unknown error: %v", err)
+			}
+		}
+		defer resp.Body.Close()
+
+		raw_resp_body,err:=io.ReadAll(resp.Body)
+		if err != nil {
+			s.logger.PrintError(err.Error(), nil)
+			return nil, InputPorts.ErrSomethingWentWrongInInPutPortExecution
+		}
+
+		if resp.StatusCode==http.StatusBadRequest{
+			var json_resp_body jsonResponse[any]
+			err=json.Unmarshal(raw_resp_body, &json_resp_body)
+			if err != nil {
+				s.logger.PrintError(err.Error(), nil)
+				return nil, InputPorts.ErrSomethingWentWrongInInPutPortExecution
+			}
+			return nil, &InputPorts.ErrBadRequest{Mess: json_resp_body.Message}
+		} else if resp.StatusCode!=http.StatusOK{
+			s.logger.PrintError(string(raw_resp_body), nil)
+			return nil, InputPorts.ErrSomethingWentWrongInInPutPortExecution
+		}
+
+		var json_resp_body jsonResponse[any]
+		err=json.Unmarshal(raw_resp_body, &json_resp_body)
+		if err != nil {
+			s.logger.PrintError(err.Error(), nil)
+			return nil, InputPorts.ErrSomethingWentWrongInInPutPortExecution
+		}
+
+
+		return json_resp_body.Message, nil
+	}
+
+	res,err:=s.circuitBreaker.Call(protected_call)
+	if err!=nil{
+		if
+		errors.As(err, new(*InputPorts.ErrBadRequest))||
+		errors.Is(err, InputPorts.ErrSomethingWentWrongInInPutPortExecution){
+			return "", err
+		} else if errors.Is(err, OutputPorts.ErrRequestTimeOut){
+			return "", InputPorts.ErrSomethingWentWrongInInPutPortExecution
+		} else if errors.Is(err, OutputPorts.ErrCircuitBreakerIsOpened){
+			return "", InputPorts.ErrServiceIsCurrentlyUnavailable
+		} else if errors.Is(err, OutputPorts.ErrSomethingWentWrongInOutputPortExecution){
+			return "", InputPorts.ErrSomethingWentWrongInInPutPortExecution
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+	}
+
+	return res.(string), nil
+}

@@ -23,4 +23,6 @@ desktop.ini
 #debugger
 *.exe*
 
+#claude code
 CLAUDE.md
+CLAUDE.local.md

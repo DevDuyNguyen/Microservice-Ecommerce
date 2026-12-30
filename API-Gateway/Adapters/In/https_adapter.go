@@ -61,6 +61,7 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 	r.Use(middleware.Heartbeat("/ping"))
 
 	r.Post("/customer-login", a.CustomerLogin)
+	r.Post("/forgot-password", a.forgotPassword)
 	r.Get("/test-jwt", a.TestJWT)
 
 	r.Group(func(r chi.Router) {
@@ -130,6 +131,43 @@ func (a *HTTPSAdapter) CustomerLogin(w http.ResponseWriter, r *http.Request){
         Secure:   is_secure,
         SameSite: http.SameSiteLaxMode,
 	})
+
+	a.writeJSON(w, resp, http.StatusOK)
+}
+
+func (a *HTTPSAdapter) forgotPassword(w http.ResponseWriter, r *http.Request){
+	var json_req_body struct{
+		Email string `json:"email"`
+	}
+
+	err:=a.readJSON(w, r, &json_req_body)
+	if err!=nil{
+		if errors.Is(err, ErrContentTypeIsNotJSON){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else{
+			a.errorJSON(w, errors.New("Invalid request body"), http.StatusBadRequest)
+		}
+		return
+	}
+
+	success_mess, err:=a.forHandlingCustomerServiceRequest.ForgotPassword(json_req_body.Email)
+	if err!=nil{
+		if errors.As(err, new(*InputPorts.ErrBadRequest)){
+			a.errorJSON(w, err, http.StatusBadRequest)
+		} else if errors.Is(err, InputPorts.ErrSomethingWentWrongInInPutPortExecution){
+			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		} else if errors.Is(err, InputPorts.ErrServiceIsCurrentlyUnavailable){
+			a.errorJSON(w, err, http.StatusInternalServerError)
+		} else{
+			log.Panicf("Unknown error: %v", err)
+		}
+		return
+	}
+
+	resp:=jsonResponse[any]{
+		IsHasError: false,
+		Message: success_mess,
+	}
 
 	a.writeJSON(w, resp, http.StatusOK)
 }
