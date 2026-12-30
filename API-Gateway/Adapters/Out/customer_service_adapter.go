@@ -74,6 +74,7 @@ func (a *CustomerServiceAdapter) IsCustomerLoginInformationValid(email string, p
 			a.logger.PrintError(err.Error(), map[string]string{"location":"CustomerServiceAdapter.IsCustomerLoginInformationValid()->protected_call()"})
 			return false, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
 		}
+
 		var customer_service_resp jsonResponse
 		err=json.Unmarshal(body, &customer_service_resp)
 		if err!=nil{

@@ -84,6 +84,7 @@ func (l *Logger) print(level Level, message string, properties map[string]string
 	if err!=nil{
 		logLine=[]byte("Unable to create json for log level "+tmpLog.Level+" with message: "+message)
 	}
+	logLine = append(logLine, '\n')
 
 	//avoid race condition
 	l.mutex.Lock()

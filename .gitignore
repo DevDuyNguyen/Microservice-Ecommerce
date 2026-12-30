@@ -15,12 +15,13 @@ desktop.ini
 
 #env file
 *.env
-*.env.*
+!*.template.env
 
 #container volume
 /Project/container-volumes/*
 
 #debugger
-*.exe
+*.exe*
 
-CLAUDE.md
+#claude code
+CLAUDE.local.md

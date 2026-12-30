@@ -52,6 +52,11 @@ func NewRabbitMQAdapter(logger MyLogger.LoggerI) (*RabbitMQAdapter,error){
 			routing_key: os.Getenv("CUSTOMER_STATUS_UPDATE_EVENT_ROUTING_KEY"),
 			exchange_type: os.Getenv("CUSTOMER_STATUS_UPDATE_EVENT_EXCHANGE_TYPE"),
 		},
+		os.Getenv("CUSTOMER_PASSWORD_UPDATE_EVENT_TYPE"):{
+			exchange: os.Getenv("CUSTOMER_PASSWORD_UPDATE_EVENT_EXCHANGE"),
+			routing_key: os.Getenv("CUSTOMER_PASSWORD_UPDATE_EVENT_ROUTING_KEY"),
+			exchange_type: os.Getenv("CUSTOMER_STATUS_UPDATE_EVENT_EXCHANGE_TYPE"),
+		},
 	}
 
 	if logger==nil{
@@ -88,9 +93,17 @@ func connectToRabbitMQ() (*amqp.Connection, error){
 		log.Panicf("Unknown error: %v", err)
 	}
 
+	heartbeat, err:=strconv.Atoi(os.Getenv("HEARTBEAT"))
+	if err!=nil{
+		log.Panicf("%v", err)
+	}
+
 	var connectionError error
 	for i:=0; i<noConnectionAmtempt; i=i+1{
-		conn,err:= amqp.Dial(os.Getenv("RABBIT_MQ_URI"))
+		conn,err:= amqp.DialConfig(os.Getenv("RABBIT_MQ_URI"), amqp.Config{
+			Heartbeat: time.Duration(heartbeat) * time.Second,
+			Locale:    "en_US",
+		})
 		if err==nil{
 			log.Println("Successfully connecting to rabbitmq")
 			return conn, nil

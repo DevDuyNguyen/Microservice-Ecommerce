@@ -24,3 +24,9 @@ CREATE TABLE RelayEventMessage (
     Message TEXT NOT NULL,
     EventType TEXT NOT NULL
 );
+
+CREATE TABLE PasswordResetToken (
+  Token TEXT NOT NULL,
+  Customer_id BIGINT PRIMARY KEY NOT NULL REFERENCES Customer(ID),
+  Expires_at TIMESTAMPTZ NOT NULL
+)

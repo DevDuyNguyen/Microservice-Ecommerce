@@ -68,12 +68,12 @@ func main() {
 		log.Panicf("INVOCATION_TIMEOUT must be a number, got %q: %v\n", raw, err)
 	}
 
-	circuit_breaker, err:=OutputAdapters.NewCircuitBreaker(failure_threshold, reset_timeout, invocation_timeout)
+	customer_service_circuit_breaker, err:=OutputAdapters.NewCircuitBreaker(failure_threshold, reset_timeout, invocation_timeout)
 	if err!=nil{
 		log.Panicf("%v", err)
 	}
 
-	forCheckingCustomerLogin:= OutputAdapters.NewCustomerServiceAdapter(circuit_breaker, logger)
+	forCheckingCustomerLogin:= OutputAdapters.NewCustomerServiceAdapter(customer_service_circuit_breaker, logger)
 
 	jwt_ttl_raw,err:=strconv.Atoi(os.Getenv("JWT_TTL"))
 	if err!=nil{
@@ -86,15 +86,19 @@ func main() {
 		log.Panicf("%v", err)
 	}
 
-	forHandlingOutsideRequest:=Services.NewHandleOutsideRequestService(
+	
+	
+	forHandlingCustomerServiceRequest:=Services.NewHandleCustomerServiceRequestService(
 		logger,
 		forCheckingCustomerLogin,
 		forIssueingAndVerifyingJWT,
+		forCRUDCustomerAccount,
+		customer_service_circuit_breaker,
 	)
 
 	https_adapter:=InputAdapters.NewNewHTTPSAdapter(
 		logger,
-		forHandlingOutsideRequest,
+		forHandlingCustomerServiceRequest,
 	)
 
 	port:=os.Getenv("PORT")
