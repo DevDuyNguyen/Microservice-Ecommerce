@@ -122,10 +122,11 @@ func (s *PasswordResetService) ResetCustomerPassword(cust_id int64, new_pass str
 	if err!=nil{
 		if 
 		errors.Is(err, OutputForts.ErrAccountHasNoPasswordResetToken)||
-		errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution)||
 		errors.Is(err, OutputForts.ErrTokenExpired){
 			return err
-		} else {
+		} else if errors.Is(err, OutputForts.ErrSomethingWentWrongInOutputPortExecution){
+			return InputForts.ErrSomethingWentWrongInInPutPortExecution
+		}else {
 			log.Panicf("Unknown error: %v", err)
 		}
 	}

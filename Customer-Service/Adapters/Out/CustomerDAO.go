@@ -664,7 +664,11 @@ func (dao *CustomerDAO) ResetCustomerPassword(cust_id int64, hashed_pass string)
 		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
 	}
 
-	tx.Commit()
+	err=tx.Commit()
+	if err!=nil{
+		dao.logger.PrintError(err.Error(), nil)
+		return OutputForts.ErrSomethingWentWrongInOutputPortExecution
+	}
 
 	return nil
 }
