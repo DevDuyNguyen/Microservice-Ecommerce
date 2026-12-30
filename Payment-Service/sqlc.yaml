@@ -1,0 +1,10 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "SQL/Create-Data.sql"
+    queries: "SQL/queries"
+    gen:
+      go:
+        package: "PaymentDB"
+        out: "Adapters/Out/PaymentDB"
+        sql_package: "database/sql"

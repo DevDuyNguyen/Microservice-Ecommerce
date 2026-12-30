@@ -1,0 +1,10 @@
+version: "2"
+sql:
+  - engine: "postgresql"
+    schema: "SQL/Create-Data.sql"
+    queries: "SQL/queries"
+    gen:
+      go:
+        package: "InventoryDB"
+        out: "Adapters/Out/InventoryDB"
+        sql_package: "database/sql"

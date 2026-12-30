@@ -99,3 +99,56 @@ services:
     env_file: ./employee-service.dev.env
     depends_on:
       - employee-service-database
+  order-service-database:
+    image: postgres:14
+    ports:
+      - "5436:5432"
+    restart: always
+    env_file: order-service-db.dev.env
+    volumes:
+      - "./container-volumes/order-service-db:/var/lib/postgresql/data"
+      - "./../Order-Service/SQL/Create-Data.sql:/docker-entrypoint-initdb.d/Create-Data.sql:ro" #create tables, only runs when the data volume is empty
+  order-service:
+    build:
+      context: ./../Order-Service/
+      dockerfile: order-service.dockerfile
+    ports:
+      - "3003:3000"
+    env_file: ./order-service.dev.env
+    depends_on:
+      - order-service-database
+      - rabbitmq
+  inventory-service-database:
+    image: postgres:14
+    ports:
+      - "5437:5432"
+    restart: always
+    env_file: inventory-service-db.dev.env
+    volumes:
+      - "./container-volumes/inventory-service-db:/var/lib/postgresql/data"
+      - "./../Inventory-Service/SQL/Create-Data.sql:/docker-entrypoint-initdb.d/Create-Data.sql:ro" #create tables, only runs when the data volume is empty
+  inventory-service:
+    build:
+      context: ./../Inventory-Service/
+      dockerfile: inventory-service.dockerfile
+    env_file: ./inventory-service.dev.env
+    depends_on:
+      - inventory-service-database
+      - rabbitmq
+  payment-service-database:
+    image: postgres:14
+    ports:
+      - "5438:5432"
+    restart: always
+    env_file: payment-service-db.dev.env
+    volumes:
+      - "./container-volumes/payment-service-db:/var/lib/postgresql/data"
+      - "./../Payment-Service/SQL/Create-Data.sql:/docker-entrypoint-initdb.d/Create-Data.sql:ro" #create tables, only runs when the data volume is empty
+  payment-service:
+    build:
+      context: ./../Payment-Service/
+      dockerfile: payment-service.dockerfile
+    env_file: ./payment-service.dev.env
+    depends_on:
+      - payment-service-database
+      - rabbitmq

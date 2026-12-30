@@ -80,3 +80,40 @@ Topic: customer.password.updated
     }
 }
 ```
+
+
+# Order saga
+
+Orchestrated by Order Service. Exchange: `order-saga` (topic, durable), from env `ORDER_SAGA_EXCHANGE`. Messages can be delivered more than once, so every consumer must be idempotent (key: `saga_id` + routing key).
+
+## Inbound Command Messages
+
+| Routing key | Handled by | Possible replies |
+|---|---|---|
+| `stock.reserve` | Inventory Service | `StockReserved`, `StockRejected` |
+| `stock.release` (compensation) | Inventory Service | `StockReleased` |
+| `payment.charge` | Payment Service | `PaymentCharged`, `PaymentDeclined` |
+
+All commands have the same body, in JSON:
+
+```json
+{
+    "saga_id":"57b2b04e-65fe-45fd-aae1-59960a5db6da",
+    "order_id":1,
+    "customer_id":1,
+    "product_id":1,
+    "quantity":2,
+    "amount":200
+}
+```
+
+## Reply Message
+
+Routing key: `saga.reply`, consumed by Order Service.
+
+```json
+{
+    "saga_id":"57b2b04e-65fe-45fd-aae1-59960a5db6da",
+    "event":"StockReserved"
+}
+```
