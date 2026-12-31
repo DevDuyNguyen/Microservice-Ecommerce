@@ -55,7 +55,7 @@ func (a *MessageRelayingService) StartRelayingMessages() error{
 		return err
 	}
 
-	var relay_messages []OutputPorts.CommandMessage
+	var relay_messages []OutputPorts.EventMessage
 	message_id_chan:=make(chan int, no_message_for_relaying)
 	var process_message_id int
 
@@ -75,8 +75,8 @@ func (a *MessageRelayingService) StartRelayingMessages() error{
 		last_messsage_fetch_time=time.Now()
 
 		for _,message:= range relay_messages{
-			go func(m OutputPorts.CommandMessage,c chan <-int){
-				is_success,err:=a.forPublisingCommandMessage.PublishCommandForCustomerAccountEmailVerification(message)
+			go func(m OutputPorts.EventMessage,c chan <-int){
+				is_success,err:=a.forPublisingCommandMessage.PublishMessage(message)
 				if err!=nil{
 					if errors.Is(err, OutputAdapters.ErrSomeThingWentWrong){
 						c<-(-1)

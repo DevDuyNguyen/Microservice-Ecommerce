@@ -171,13 +171,16 @@ func (a *rabbitMQAdapter) HandlingRequestForEmailNotification(end_signal_channel
 		var email DomainObjects.Email
 		err:=json.Unmarshal([]byte(msg.Body), &email)
 		if err!=nil{
-			log.Println(err)
+			log.Panicf("%v", err)
+			msg.Nack(false, true)
 		}
 
 		err= a.sendingMailNotificationService.SendANotificationViaEmail(email)
 		if err!=nil{
-			log.Fatal(err)
+			log.Panicf("%v", err)
+			msg.Nack(false, true)
 		}
+		msg.Ack(false)
 	}
 
 	end_signal_channel<-1

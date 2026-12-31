@@ -33,7 +33,7 @@ func main() {
 	onErr(err)
 	err=dbMgr.ConnectToDatabase()
 	if err!=nil{
-		log.Panicf("Unknown error:%v", err)
+		log.Panicf("Unknown error: %v", err)
 	}
 
 	logger, err:=MyLogger.New(os.Stderr, MyLogger.LevelError)
