@@ -1,4 +1,4 @@
-package InputPorts
+package OutputPorts
 
 type ForCRUDBootstrapAdmin interface {
 	IsThereAnyBootStrap() (bool, error)
