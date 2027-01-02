@@ -43,6 +43,7 @@ func (s *ManageBootstrapAdminService) CreateBootStrapAdmin(name string, password
 	exists, err := s.forCRUDBootstrapAdmin.IsThereAnyBootStrap()
 	if err != nil {
 		if errors.Is(err, OutputPorts.ErrSomethingWentWrongInOutputPortExecution){
+			s.logger.PrintError(err.Error(),nil)
 			return InputPorts.ErrSomethingWentWrongInInputPortExecution
 		} else{
 			log.Panicf("Unknown error: %v", err)
@@ -62,6 +63,7 @@ func (s *ManageBootstrapAdminService) CreateBootStrapAdmin(name string, password
 	err=s.forCRUDBootstrapAdmin.CreateBootstrapAdmin(name, hashedPassword)
 	if err!=nil{
 		if errors.Is(err, OutputPorts.ErrSomethingWentWrongInOutputPortExecution){
+			s.logger.PrintError(err.Error(),nil)
 			return InputPorts.ErrSomethingWentWrongInInputPortExecution
 		} else{
 			log.Panicf("Unknown error: %v", err)
@@ -77,6 +79,7 @@ func (s *ManageBootstrapAdminService) DeactivateBootstrapAdmin(name string) erro
 		if errors.Is(err, OutputPorts.ErrBootstrapAdminNotFound) {
 			return err
 		} else if errors.Is(err, OutputPorts.ErrSomethingWentWrongInOutputPortExecution) {
+			s.logger.PrintError(err.Error(),nil)
 			return InputPorts.ErrSomethingWentWrongInInputPortExecution
 		} else {
 			log.Panicf("Unknown error: %v", err)
@@ -92,6 +95,7 @@ func (s *ManageBootstrapAdminService) ReactivateBootstrapAdmin(name string) erro
 		if errors.Is(err, OutputPorts.ErrBootstrapAdminNotFound) {
 			return err
 		} else if errors.Is(err, OutputPorts.ErrSomethingWentWrongInOutputPortExecution) {
+			s.logger.PrintError(err.Error(),nil)
 			return InputPorts.ErrSomethingWentWrongInInputPortExecution
 		} else {
 			log.Panicf("Unknown error: %v", err)
@@ -107,6 +111,7 @@ func (s *ManageBootstrapAdminService) RemoveBootstrapAdmin(name string) error {
 		if errors.Is(err, OutputPorts.ErrBootstrapAdminNotFound) {
 			return err
 		} else if errors.Is(err, OutputPorts.ErrSomethingWentWrongInOutputPortExecution) {
+			s.logger.PrintError(err.Error(),nil)
 			return InputPorts.ErrSomethingWentWrongInInputPortExecution
 		} else {
 			log.Panicf("Unknown error: %v", err)

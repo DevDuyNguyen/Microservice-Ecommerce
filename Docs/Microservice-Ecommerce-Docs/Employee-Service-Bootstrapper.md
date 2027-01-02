@@ -26,7 +26,7 @@ The bootstrap binary will be a CLI program. Its architecture will follow hexagon
 ### Sub-command admin
 Create bootstrap admin:
 ```
-employee-service-bootstrap admin create --username <name> --pasword <password>
+employee-service-bootstrap admin create --username <name> --password <password>
 ```
 Deactivate bootstrap admin:
 ```

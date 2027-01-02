@@ -68,7 +68,7 @@ services:
   employee-service-database:
     image: postgres:14
     ports:
-      - "5434:5432"
+      - "5435:5432"
     restart: always
     env_file: employee-service-db.dev.env
     volumes:

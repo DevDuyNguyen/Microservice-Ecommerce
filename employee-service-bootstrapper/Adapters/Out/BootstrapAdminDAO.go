@@ -133,10 +133,6 @@ func (dao *BootstrapAdminDAO) ReactivateBootstrapAdmin(name string) error {
 		return OutputPorts.ErrSomethingWentWrongInOutputPortExecution
 	}
 	if affected == 0 {
-		dao.logger.PrintError(OutputPorts.ErrBootstrapAdminNotFound.Error(), map[string]string{
-			"location": "BootstrapAdminDAO.ReactivateBootstrapAdmin()",
-			"name":     name,
-		})
 		return OutputPorts.ErrBootstrapAdminNotFound
 	}
 	return nil
@@ -167,10 +163,6 @@ func (dao *BootstrapAdminDAO) RemoveBootstrapAdmin(name string) error {
 		return OutputPorts.ErrSomethingWentWrongInOutputPortExecution
 	}
 	if affected == 0 {
-		dao.logger.PrintError(OutputPorts.ErrBootstrapAdminNotFound.Error(), map[string]string{
-			"location": "BootstrapAdminDAO.RemoveBootstrapAdmin()",
-			"name":     name,
-		})
 		return OutputPorts.ErrBootstrapAdminNotFound
 	}
 	return nil

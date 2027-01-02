@@ -37,6 +37,9 @@ func main() {
 	}
 
 	logger,err:= MyLogger.New(os.Stderr, MyLogger.LevelError)
+	if err!=nil{
+		log.Panicf("%v", err)
+	}
 	
 	forCRUDCustomerAccount, err := OutputAdapters.NewCustomerDAO(dbMgr, logger)
 	if err!=nil{
