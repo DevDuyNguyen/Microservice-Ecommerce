@@ -6,12 +6,28 @@ type Roles string
 
 const (
 	Admin Roles = "Admin"
-	Staff Roles = "Staff"
+	BootstrapAdmin Roles = "Bootstrap Admin"
+	InventoryManager Roles="Inventory Manager"
+	WarehouseStaff Roles="Warehouse Staff"
+	FulfillmentStaff Roles="Fulfillment Staff"
+	Carrier Roles="Carrier"
 )
-
 func (r Roles) IsValid() bool {
-	return r == Admin || r == Staff
+	return 	r == Admin || 
+	r == BootstrapAdmin ||
+	r == InventoryManager ||
+	r == WarehouseStaff ||
+	r == FulfillmentStaff ||
+	r == Carrier
 }
+
+type Statuses string
+
+const (
+	Active      Statuses = "Active"
+	InActive    Statuses = "InActive"
+	UnActivated Statuses = "UnActivated"
+)
 
 type Employee struct {
 	ID          int64     `json:"id,omitempty"`
@@ -23,4 +39,7 @@ type Employee struct {
 	Address     string    `json:"address"`
 	CreatedAt   time.Time `json:"created_at,omitzero"`
 	UpdatedAt   time.Time `json:"updated_at,omitzero"`
+	Status      Statuses `json:"status"` 
+	Password        string   `json:"password"`
+	ConfirmPassword string   `json:"confirm_password"`
 }

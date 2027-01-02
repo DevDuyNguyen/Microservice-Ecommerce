@@ -11,7 +11,7 @@ import (
 
 const createEmployee = `-- name: CreateEmployee :one
 
-INSERT INTO employee (name, image_url, role, email, phone_number, address)
+INSERT INTO employee (name, image_url, role, email, phone_number, address, password, status)
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING id, name, image_url, role, email, phone_number, address, created_at, updated_at
 `

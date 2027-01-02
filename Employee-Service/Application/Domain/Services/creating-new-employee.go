@@ -53,6 +53,10 @@ func isValidImageURL(s string) bool {
 }
 
 func (s *CreatingEmployeeService) newEmployeeValidation(ctx context.Context, employee DomainObjects.Employee) error {
+	if employee.Password=="" || employee.Password!=employee.ConfirmPassword{
+		return &ValidationError{Field: "Password", Mess: "Invalid password"}
+	}
+
 	if employee.Name == "" {
 		return &ValidationError{Field: "Name", Mess: "Employee name is not provided"}
 	}

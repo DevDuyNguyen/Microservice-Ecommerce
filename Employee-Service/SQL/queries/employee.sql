@@ -1,7 +1,7 @@
 -- CRUD queries for table employee. Run `sqlc generate` in Employee-Service/ after editing this file.
 
 -- name: CreateEmployee :one
-INSERT INTO employee (name, image_url, role, email, phone_number, address)
+INSERT INTO employee (name, image_url, role, email, phone_number, address, password, status)
 VALUES ($1, $2, $3, $4, $5, $6)
 RETURNING *;
 
