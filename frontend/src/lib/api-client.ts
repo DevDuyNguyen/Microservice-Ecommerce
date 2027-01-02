@@ -13,6 +13,11 @@ type RequestOptions = Omit<RequestInit, "body"> & {
   auth?: boolean;
 };
 
+/** REAL_API_PATHS entries match exactly, or by prefix when they end with "/*" ("/customer/*" → "/customer/5"). */
+function usesRealApi(path: string): boolean {
+  return env.realApiPaths.some((p) => (p.endsWith("/*") ? path.startsWith(p.slice(0, -1)) : path === p));
+}
+
 /**
  * Low-level call to the API Gateway. Returns the raw Response.
  * Use only when you need headers/status (e.g. reading Set-Cookie on login);
@@ -38,7 +43,7 @@ export async function gatewayFetch(
     body: body === undefined ? undefined : JSON.stringify(body),
   };
 
-  if (env.useMockApi) {
+  if (env.useMockApi && !usesRealApi(path)) {
     // Loaded only when mocking is on, so mock code never runs against the real backend.
     const { mockFetch } = await import("@/mocks/handler");
     return mockFetch(path, requestInit);

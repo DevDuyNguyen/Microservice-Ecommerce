@@ -139,7 +139,8 @@ func (s *HandleCustomerServiceRequestService) CheckJWTLoginToken(signed_jwt stri
 	customer_info,err:=s.forCRUDCustomerAccount.GetCustomerByID(identity.ID)
 	if err!=nil{
 		if errors.Is(err, OutputPorts.ErrNoMatchingCustomerAccount){
-			s.logger.PrintFatal(fmt.Sprintf("Customer with id %d is authenticated, but their account in DB is not found", identity.ID), nil)
+			s.logger.PrintError(fmt.Sprintf("Customer with id %d is authenticated, but their account in DB is not found", identity.ID), nil)
+			return OutputPorts.Identity{}, OutputPorts.ErrInvalidJWTLoginToken
 		} else if errors.Is(err, OutputPorts.ErrSomethingWentWrongInOutputPortExecution){
 			return OutputPorts.Identity{}, InputPorts.ErrSomethingWentWrongInInPutPortExecution
 		} else{
@@ -192,8 +193,7 @@ func (s *HandleCustomerServiceRequestService) ViewingCustomerAccount(customer_id
 			return DomainObjects.FullCustomer{}, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
 		}
 
-		if
-		resp.StatusCode!=http.StatusOK || 
+		if resp.StatusCode!=http.StatusOK || 
 		json_resp_body.IsHasError{
 			s.logger.PrintError(string(raw_resp_body), nil)
 			if resp.StatusCode==http.StatusInternalServerError{
@@ -237,10 +237,23 @@ func (s *HandleCustomerServiceRequestService) UpdatingCustomerAccount(identity O
 			os.Getenv("PROPAGATED_IDENTITY_HEADER"):[]string{string(identity_text)},
 		}
 
+		json_req_body:=struct{
+			Name string `json:"name"`
+			PhysicalAddress string `json:"physical_address"`
+		}{
+			Name: name,
+			PhysicalAddress: physical_address,
+		}
+		text_req_body,err:=json.Marshal(json_req_body)
+		if err != nil {
+			s.logger.PrintError(err.Error(), nil)
+			return DomainObjects.FullCustomer{}, OutputPorts.ErrSomethingWentWrongInOutputPortExecution
+		}
+
 		resp, err:=s.sendRequest(
-			http.MethodPatch, 
-			endpoint, 
-			strings.NewReader(fmt.Sprintf(`{"name":"%s", "physical_address":"%s"}`, name, physical_address)), 
+			http.MethodPatch,
+			endpoint,
+			strings.NewReader(string(text_req_body)),
 			headers,
 		)
 		if err!=nil{

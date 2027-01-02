@@ -59,7 +59,6 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 	}))
 
 	r.Use(middleware.Heartbeat("/ping"))
-
 	r.Post("/customer-login", a.CustomerLogin)
 	r.Post("/forgot-password", a.forgotPassword)
 	r.Post("/reset-password", a.resetPassword)
@@ -67,6 +66,7 @@ func (a *HTTPSAdapter) Routes() (http.Handler){
 
 	r.Group(func(r chi.Router) {
 		r.Use(a.authenticateAndCreateIdentityHeader)
+		r.Get("/me", a.getCurrentCustomer)
 		r.Get("/customer/{id}", a.getCustomerAccount)
 		r.Patch("/customer/{id}", a.updateCustomerAccount)
 		r.Patch("/customer/password/{id}", a.updateCustomerPassword)
@@ -80,6 +80,39 @@ type loginInfo struct{
 	Email string `json:"email"`
 	Password string `json:"password"`
 }
+
+type currentCustomer struct{
+	DomainObjects.FullCustomer
+	Role OutputPorts.Roles `json:"role"`
+}
+
+func(a *HTTPSAdapter)getCurrentCustomer(w http.ResponseWriter,r *http.Request){
+	var identity OutputPorts.Identity
+	raw_identity := r.Header.Get(os.Getenv("PROPAGATED_IDENTITY_HEADER"))
+	err := json.Unmarshal([]byte(raw_identity),&identity)
+	if err != nil{
+		a.logger.PrintError(fmt.Sprintf("Wrong identity format: %s", raw_identity), nil)
+		a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		return
+	}
+	customer,err := a.forHandlingCustomerServiceRequest.ViewingCustomerAccount(identity.ID,identity)
+	if err!=nil{
+		if errors.Is(err, InputPorts.ErrUnAuthorized){
+			a.errorJSON(w, err, http.StatusUnauthorized)
+		} else if errors.Is(err, InputPorts.ErrServiceIsCurrentlyUnavailable){
+			a.errorJSON(w, err, http.StatusInternalServerError)
+		} else{
+			a.errorJSON(w, ErrSomethingWentWrong, http.StatusInternalServerError)
+		}
+		return
+	}
+
+	a.writeJSON(w, jsonResponse[currentCustomer]{
+		IsHasError: false,
+		Data: currentCustomer{FullCustomer: customer, Role: identity.Role},
+	}, http.StatusOK)
+}	
+
 func (a *HTTPSAdapter) CustomerLogin(w http.ResponseWriter, r *http.Request){
 	login_info:= loginInfo{}
 
@@ -135,6 +168,8 @@ func (a *HTTPSAdapter) CustomerLogin(w http.ResponseWriter, r *http.Request){
 
 	a.writeJSON(w, resp, http.StatusOK)
 }
+
+
 
 func (a *HTTPSAdapter) forgotPassword(w http.ResponseWriter, r *http.Request){
 	var json_req_body struct{
@@ -273,7 +308,7 @@ func (a *HTTPSAdapter) authenticateAndCreateIdentityHeader(next http.Handler) ht
 			return 
 		}
 
-		r.Header.Add(os.Getenv("PROPAGATED_IDENTITY_HEADER"), string(text_identity))
+		r.Header.Set(os.Getenv("PROPAGATED_IDENTITY_HEADER"), string(text_identity))
 		next.ServeHTTP(w, r)
 	})
 }

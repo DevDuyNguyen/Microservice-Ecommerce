@@ -17,11 +17,19 @@ const inputClass =
 
 export function LoginForm() {
   const [state, formAction, pending] = useActionState(login, initialState);
-  const next = useSearchParams().get("next") ?? "/";
+  const searchParams = useSearchParams();
+  const next = searchParams.get("next") ?? "/";
+  const passwordChanged = searchParams.get("passwordChanged") === "1";
   const toast = useToast();
 
   return (
     <div className="flex flex-col gap-5">
+      {passwordChanged && (
+        <p role="status" className="rounded-md bg-green-50 px-3 py-2 text-xs text-green-800">
+          Đã đổi mật khẩu. Vui lòng đăng nhập lại bằng mật khẩu mới.
+        </p>
+      )}
+
       <form action={formAction} className="flex flex-col gap-4">
         <input type="hidden" name="next" value={next} />
 

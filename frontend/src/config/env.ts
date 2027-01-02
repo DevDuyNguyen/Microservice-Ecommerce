@@ -10,5 +10,6 @@ export const env = {
   authCookieName: process.env.AUTH_COOKIE_NAME ?? "access_token",
   isProduction: process.env.NODE_ENV === "production",
   /** true → answer API calls from src/mocks instead of the real gateway. */
+  realApiPaths: (process.env.REAL_API_PATHS ?? "").split(",").map((p) => p.trim()).filter(Boolean),
   useMockApi: process.env.MOCK_API === "true",
 };

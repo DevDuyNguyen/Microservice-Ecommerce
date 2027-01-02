@@ -3,7 +3,8 @@
 import Link from "next/link";
 
 import { headerActionClass } from "@/components/layout/styles";
-import { UserIcon } from "@/components/ui/icons";
+import { Avatar } from "@/components/ui/avatar";
+import { ChevronDownIcon, UserIcon } from "@/components/ui/icons";
 import { useAuth } from "@/providers/auth-provider";
 import { logout } from "../actions";
 
@@ -26,18 +27,24 @@ export function AccountMenu() {
   return (
     <div className="group relative">
       <button type="button" className={headerActionClass} aria-haspopup="menu">
-        <UserIcon />
-        <span className="max-w-20 truncate">{user.name.split(" ").at(-1)}</span>
+        <Avatar name={user.name} size="sm" />
+        <span className="flex items-center gap-0.5">
+          <span className="max-w-20 truncate">{user.name.trim().split(/\s+/).at(-1)}</span>
+          <ChevronDownIcon size={12} className="opacity-50 transition-transform group-hover:rotate-180" />
+        </span>
       </button>
 
       <div className="invisible absolute right-0 z-40 pt-2 opacity-0 transition group-focus-within:visible group-focus-within:opacity-100 group-hover:visible group-hover:opacity-100">
-        <div role="menu" className="w-52 overflow-hidden rounded-md border border-line bg-white py-1 shadow-lg">
-          <div className="border-b border-line px-4 py-2">
-            <p className="truncate text-sm font-medium text-ink">{user.name}</p>
-            <p className="truncate text-xs text-muted">{user.email}</p>
+        <div role="menu" className="w-60 overflow-hidden rounded-md border border-line bg-white pb-1 shadow-lg">
+          <div className="mb-1 flex items-center gap-3 border-b border-line bg-cream px-4 py-3">
+            <Avatar name={user.name} />
+            <div className="min-w-0">
+              <p className="truncate text-sm font-medium text-ink">{user.name}</p>
+              <p className="truncate text-xs text-muted">{user.email}</p>
+            </div>
           </div>
           <Link href="/account" className={itemClass} role="menuitem">
-            Tài khoản của tôi
+            Thông tin cá nhân
           </Link>
           <Link href="/orders" className={itemClass} role="menuitem">
             Đơn hàng

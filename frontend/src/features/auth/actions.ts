@@ -44,7 +44,7 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
 
   let res: Response;
   try {
-    res = await gatewayFetch("/api/auth/login", { method: "POST", body: { email, password } });
+    res = await gatewayFetch("/customer-login", { method: "POST", body: { email, password } });
   } catch {
     return { error: "Không kết nối được máy chủ. Thử lại sau.", email };
   }
@@ -69,9 +69,6 @@ export async function login(_prev: LoginState, formData: FormData): Promise<Logi
 
 /** Calls auth-service via the gateway: POST /api/auth/logout (best effort), then clears our cookie. */
 export async function logout() {
-  if (await getAuthToken()) {
-    await gatewayFetch("/api/auth/logout", { method: "POST", auth: true }).catch(() => undefined);
-  }
   await clearAuthToken();
   redirect("/");
 }
